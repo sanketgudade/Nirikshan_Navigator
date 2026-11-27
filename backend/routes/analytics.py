@@ -11,6 +11,7 @@ analytics_bp = Blueprint("analytics_api", __name__)
 
 @analytics_bp.get("/api/analytics/history")
 def api_analytics_history():
+    """Return stored SQLite air-quality snapshots and statistical spike analysis."""
     lat, lon, city, err = extract_coordinates(allow_default=True)
     if err:
         return api_error("INVALID_INPUT", err, 400)

@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="card" style="padding:14px;"><strong>Dust & Cleaning</strong><p style="margin:6px 0 0 0; font-size:13px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(r.dust_and_cleaning)}</p></div>
             <div class="card" style="padding:14px;"><strong>Filter Maintenance</strong><p style="margin:6px 0 0 0; font-size:13px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(r.air_filter_maintenance)}</p></div>
             <div class="card" style="padding:14px;"><strong>Window Management</strong><p style="margin:6px 0 0 0; font-size:13px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(r.window_management)}</p></div>
+            <div class="card" style="padding:14px; grid-column: 1 / -1;"><strong>Household Habits & Indoor Plants</strong><p style="margin:6px 0 0 0; font-size:13px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(r.household_habits_and_plants)}</p></div>
           </div>
           <p style="margin:0; font-size:12px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(d.disclaimer)}</p>
         </div>

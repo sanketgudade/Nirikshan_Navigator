@@ -1,21 +1,31 @@
 {% extends "base.html" %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
 {% block content %}
 <section class="card hero-welcome" aria-labelledby="welcomeHeading">
   <div>
-    <h1 id="welcomeHeading" style="margin:0 0 4px 0; font-size:22px;">Welcome to Nirikshan Navigator</h1>
-    <p id="welcomeSubtext" class="page-subtitle">Loading environmental intelligence for selected city...</p>
+    <h1 id="welcomeHeading" style="margin:0 0 2px 0; font-size:21px;">Air Quality Overview</h1>
+    <p id="welcomeSubtext" class="page-subtitle">Loading environmental intelligence...</p>
   </div>
   <div class="quick-actions-row">
     <button id="saveFavoriteBtn" class="btn btn-secondary" type="button">Save City</button>
-    <button id="refreshDashboardBtn" class="btn btn-primary" type="button">Refresh Data</button>
+    <button id="refreshDashboardBtn" class="btn btn-primary" type="button">Refresh</button>
   </div>
 </section>
 
-<div id="savedCitiesBar" class="quick-actions-row" style="margin: 14px 0;"></div>
+<div class="quick-actions-row" style="margin: 12px 0; align-items:center;" aria-label="Quick City Presets">
+  <span style="font-size:12.5px; color:var(--text-secondary);">Quick Indian Cities:</span>
+  <button type="button" class="btn btn-secondary city-preset-btn" data-city="Pune, Maharashtra, India" data-lat="18.5204" data-lon="73.8567" style="padding:5px 10px; font-size:12px;">Pune</button>
+  <button type="button" class="btn btn-secondary city-preset-btn" data-city="Delhi, India" data-lat="28.6139" data-lon="77.2090" style="padding:5px 10px; font-size:12px;">Delhi</button>
+  <button type="button" class="btn btn-secondary city-preset-btn" data-city="Mumbai, Maharashtra, India" data-lat="19.0760" data-lon="72.8777" style="padding:5px 10px; font-size:12px;">Mumbai</button>
+  <button type="button" class="btn btn-secondary city-preset-btn" data-city="Bengaluru, Karnataka, India" data-lat="12.9716" data-lon="77.5946" style="padding:5px 10px; font-size:12px;">Bengaluru</button>
+</div>
+<div id="savedCitiesBar" class="quick-actions-row" style="margin: 8px 0 12px 0;"></div>
 <div id="dashboardErrorBox" class="hidden" style="margin-bottom:16px;"></div>
 
 <section id="dashboardMainContent" class="stack-md">
-  <!-- Main AQI + Weather Hero -->
+  <!-- Row 1: Current US AQI + 24h Trend Graph -->
   <div class="aqi-hero-grid">
     <article class="card" aria-labelledby="aqiCardTitle">
       <div class="card-header">
@@ -31,101 +41,107 @@
         <span class="provenance-tag">Live model data (Open-Meteo)</span>
       </div>
 
-      <div id="aqiSkeleton" class="skeleton" style="height:130px;"></div>
+      <div id="aqiSkeleton" class="skeleton" style="height:170px;"></div>
 
       <div id="aqiLoadedBody" class="hidden">
         <div class="aqi-value-display">
           <div id="aqiValueNumber" class="aqi-big-number">—</div>
-          <div>
+          <div style="flex:1; min-width:180px;">
             <span id="aqiCategoryBadge" class="badge badge-info">—</span>
             <p id="aqiInterpretation" style="margin:8px 0 0 0; font-size:13.5px; color:var(--text-secondary);"></p>
           </div>
         </div>
 
-        <div class="aqi-gauge-track" aria-hidden="true">
+        <div id="aqiGaugeTrack" class="aqi-gauge-track" role="img" aria-label="US AQI scale indicator">
           <div id="aqiGaugeMarker" class="aqi-gauge-marker" style="left: 0%;"></div>
         </div>
-        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary);">
-          <span>0 Good</span><span>51 Moderate</span><span>101 Sensitive</span><span>151 Unhealthy</span><span>201+ Very Unhealthy</span>
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-secondary); margin-bottom:12px;">
+          <span>0 Good</span><span>51 Mod</span><span>101 Sens</span><span>151 Unhl</span><span>201+ V.Unhl</span>
         </div>
 
-        <div class="banner banner-info" style="margin-top:14px;">
-          <div>
-            <strong>Environmental Explanation:</strong>
-            <span id="aqiShortExplanation">—</span>
-          </div>
+        <div class="overview-summary-strip">
+          <span><strong>Dominant:</strong> <span id="dominantShortText">—</span></span>
         </div>
       </div>
+    </article>
+
+    <article class="card" aria-labelledby="overviewChartTitle">
+      <div class="card-header">
+        <div>
+          <h2 id="overviewChartTitle" class="card-title">24-Hour US AQI & PM2.5 Trend</h2>
+          <p class="card-subtitle">Hourly atmospheric outlook</p>
+        </div>
+        <span class="provenance-tag">Forecast (Open-Meteo)</span>
+      </div>
+      <div class="chart-box" style="height:215px;">
+        <canvas id="overviewTrendChart" role="img" aria-label="24-hour US AQI and PM2.5 trend graph"></canvas>
+      </div>
+    </article>
+  </div>
+
+  <!-- Row 2: Compact Pollutants + Weather & Quick Actions -->
+  <div class="overview-mid-grid">
+    <article class="card" aria-labelledby="pollutantsHeading">
+      <div class="card-header">
+        <div>
+          <h2 id="pollutantsHeading" class="card-title">Key Pollutants</h2>
+          <p class="card-subtitle">Missing values show "Not available"</p>
+        </div>
+        <span class="provenance-tag">Open-Meteo</span>
+      </div>
+      <div id="pollutantGrid" class="pollutant-compact-grid"></div>
     </article>
 
     <article class="card" aria-labelledby="weatherScoreTitle">
       <div class="card-header">
         <div>
-          <h2 id="weatherScoreTitle" class="card-title">Weather & City Environmental Score</h2>
-          <p class="card-subtitle">Atmospheric dispersion context & composite index</p>
+          <h2 id="weatherScoreTitle" class="card-title">Weather & City Score</h2>
+          <p class="card-subtitle">Dispersion & composite index</p>
         </div>
-        <span class="provenance-tag">Live + Rule-based</span>
+        <span class="provenance-tag">Rule-based</span>
       </div>
 
-      <div class="weather-strip" id="weatherStrip">
-        <div class="weather-stat"><div class="label">Temperature</div><div class="val" id="tempVal">—</div></div>
+      <div class="weather-strip">
+        <div class="weather-stat"><div class="label">Temp</div><div class="val" id="tempVal">—</div></div>
         <div class="weather-stat"><div class="label">Humidity</div><div class="val" id="humidityVal">—</div></div>
-        <div class="weather-stat"><div class="label">Wind Speed</div><div class="val" id="windVal">—</div></div>
+        <div class="weather-stat"><div class="label">Wind</div><div class="val" id="windVal">—</div></div>
       </div>
 
-      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-          <div>
-            <div style="font-size:13px; color:var(--text-secondary);">City Environmental Score (0–100)</div>
-            <div style="font-size:26px; font-weight:800;" id="cityScoreVal">—</div>
-          </div>
-          <span id="cityScoreGrade" class="badge badge-info">—</span>
+      <div class="score-compact-box">
+        <div>
+          <div style="font-size:12px; color:var(--text-secondary);">City Environmental Score</div>
+          <div style="font-size:24px; font-weight:800;" id="cityScoreVal">—</div>
         </div>
-        <p id="cityScoreDisclaimer" style="font-size:12px; color:var(--text-secondary); margin:6px 0 0 0;"></p>
+        <div style="text-align:right;">
+          <span id="cityScoreGrade" class="badge badge-info">—</span>
+          <div style="font-size:11px; color:var(--text-secondary); margin-top:4px;">Not an official rating</div>
+        </div>
       </div>
 
-      <div class="quick-actions-row" style="margin-top:16px;">
+      <div class="quick-actions-row" style="margin-top:14px;">
         <a href="/assistant" class="btn btn-primary">Ask AI</a>
-        <a href="/map" class="btn btn-secondary">View Pollution Map</a>
-        <a href="/health" class="btn btn-secondary">Health Guidance</a>
-        <a href="/analytics" class="btn btn-secondary">Explore Forecast</a>
-        <a href="/commute" class="btn btn-secondary">Plan Commute</a>
+        <a href="/map" class="btn btn-secondary">Map</a>
+        <a href="/health" class="btn btn-secondary">Health</a>
+        <a href="/analytics" class="btn btn-secondary">Analytics</a>
+        <a href="/commute" class="btn btn-secondary">CleanRoute</a>
       </div>
     </article>
   </div>
 
-  <!-- Pollutant Cards -->
-  <section aria-labelledby="pollutantsHeading">
-    <div class="card-header" style="margin-bottom:10px;">
-      <div>
-        <h2 id="pollutantsHeading" class="card-title">Tracked Pollutants</h2>
-        <p class="card-subtitle">Missing upstream indicators display "Not available" rather than substituted zeros</p>
-      </div>
-      <span class="provenance-tag">Live model data (Open-Meteo)</span>
-    </div>
-    <div id="pollutantGrid" class="grid-3"></div>
-  </section>
-
-  <!-- Insights + Daily Action Plan -->
+  <!-- Row 3: Concise Guidance & Today's Action Plan -->
   <div class="grid-2">
     <article class="card" aria-labelledby="insightsHeading">
-      <div class="card-header">
-        <div>
-          <h2 id="insightsHeading" class="card-title">Environmental Insights & Dominant Pollutant</h2>
-          <p class="card-subtitle">Risk interpretation & suitable activity window</p>
-        </div>
-        <span class="provenance-tag">Computed by Nirikshan (rule-based)</span>
+      <div class="card-header" style="margin-bottom:10px;">
+        <h2 id="insightsHeading" class="card-title">Quick Guidance</h2>
+        <span class="provenance-tag">Rule-based</span>
       </div>
       <div id="insightsBody" class="stack-md"></div>
     </article>
 
     <article class="card" aria-labelledby="dailyPlanHeading">
-      <div class="card-header">
-        <div>
-          <h2 id="dailyPlanHeading" class="card-title">Personalized Daily Air Action Plan</h2>
-          <p class="card-subtitle">Forecast-driven morning, afternoon & evening guidance</p>
-        </div>
-        <span class="provenance-tag">Forecast (Open-Meteo)</span>
+      <div class="card-header" style="margin-bottom:10px;">
+        <h2 id="dailyPlanHeading" class="card-title">Today's Air Action Plan</h2>
+        <span class="provenance-tag">Forecast</span>
       </div>
       <div id="dailyPlanBody" class="stack-md"></div>
     </article>

@@ -1,9 +1,9 @@
 """Personal Exposure Intelligence endpoint."""
 
-from flask import Blueprint, current_app, request
-from backend.routes import extract_coordinates
+from flask import Blueprint, request
+from backend.routes import extract_coordinates, fetch_resolved_environmental_context
 from backend.services.exposure_service import calculate_exposure
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.utils.helpers import api_error, api_success
 from backend.utils.validators import sanitize_text, validate_positive_float
 
@@ -12,6 +12,7 @@ exposure_bp = Blueprint("exposure_api", __name__)
 
 @exposure_bp.post("/api/exposure/analyze")
 def api_exposure_analyze():
+    """Calculate relative PM2.5 exposure indicator (ug/m3 * hours) from live or input PM2.5."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -35,17 +36,10 @@ def api_exposure_analyze():
             return api_error("INVALID_INPUT", coord_err, 400)
         loc_name = city or resolved_city
         try:
-            env = fetch_environmental_data(
-                lat,
-                lon,
-                aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-                weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-                timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-                use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-            )
+            resolved = fetch_resolved_environmental_context(lat, lon)
         except OpenMeteoError as exc:
             return api_error("UPSTREAM_ERROR", str(exc), 502, source="open-meteo")
-        pm2_5 = env["pollutants"].get("pm2_5")
+        pm2_5 = resolved["env"]["pollutants"].get("pm2_5")
 
     try:
         result = calculate_exposure(pm2_5=pm2_5, duration_hours=duration, activity_type=activity_type, location_name=loc_name)

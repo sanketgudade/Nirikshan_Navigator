@@ -1,18 +1,35 @@
 /* Health Intelligence, Outdoor Planner, Personal Exposure & Pollution Awareness Controller */
 document.addEventListener("DOMContentLoaded", () => {
-  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
   const tabIds = ["tab-health", "tab-exposure", "tab-awareness"];
 
-  tabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.tab;
-      tabBtns.forEach((b) => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-selected", b === btn ? "true" : "false");
-      });
-      tabIds.forEach((id) => {
-        document.getElementById(id)?.classList.toggle("hidden", id !== target);
-      });
+  function activateTab(btn) {
+    const target = btn.dataset.tab;
+    tabBtns.forEach((b) => {
+      const selected = b === btn;
+      b.classList.toggle("active", selected);
+      b.setAttribute("aria-selected", selected ? "true" : "false");
+      b.setAttribute("tabindex", selected ? "0" : "-1");
+    });
+    tabIds.forEach((id) => {
+      document.getElementById(id)?.classList.toggle("hidden", id !== target);
+    });
+  }
+
+  tabBtns.forEach((btn, idx) => {
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const next = tabBtns[(idx + 1) % tabBtns.length];
+        activateTab(next);
+        next.focus();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+        activateTab(prev);
+        prev.focus();
+      }
     });
   });
 

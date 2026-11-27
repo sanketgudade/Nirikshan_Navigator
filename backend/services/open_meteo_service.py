@@ -34,6 +34,7 @@ def fetch_environmental_data(
     weather_url: str = "https://api.open-meteo.com/v1/forecast",
     timeout: int = 10,
     use_cache: bool = True,
+    cache_ttl: Optional[int] = None,
 ) -> Dict:
     """
     Fetch current and hourly forecast air quality + weather from Open-Meteo.
@@ -194,5 +195,5 @@ def fetch_environmental_data(
     }
 
     if use_cache:
-        _aq_cache.set(cache_key, result)
+        _aq_cache.set(cache_key, result, ttl=cache_ttl)
     return result

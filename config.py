@@ -37,11 +37,14 @@ class Config:
     GEMINI_TIMEOUT = int(os.environ.get("GEMINI_TIMEOUT", "10"))
     GEMINI_DAILY_CAP = int(os.environ.get("GEMINI_DAILY_CAP", "200"))
 
-    # Caching & CORS
+    # Caching, Rate Limiting & CORS
     CACHE_TTL_SECONDS = int(os.environ.get("CACHE_TTL_SECONDS", "300"))
-    CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+    AI_RATE_LIMIT_PER_MIN = int(os.environ.get("AI_RATE_LIMIT_PER_MIN", "15"))
+    _default_cors = "*" if FLASK_ENV == "development" else ""
+    CORS_ORIGINS = os.environ.get("CORS_ORIGINS", _default_cors)
 
-    # Security cookie defaults
+    # Security cookie & payload limits
+    MAX_CONTENT_LENGTH = 1024 * 1024  # 1 MB request body limit
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = FLASK_ENV == "production"

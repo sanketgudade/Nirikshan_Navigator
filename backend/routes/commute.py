@@ -1,10 +1,10 @@
 """CleanRoute AI commute comparison endpoint."""
 
 from flask import Blueprint, current_app, request
-from backend.services.aqi_service import calculate_us_aqi_from_pm
+from backend.routes import fetch_resolved_environmental_context
 from backend.services.commute_service import compare_commute_modes
 from backend.services.geocoding_service import GeocodingError, search_city
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.utils.helpers import api_error, api_success
 from backend.utils.validators import sanitize_text, validate_coordinates
 
@@ -37,6 +37,7 @@ def _resolve_endpoint(raw_obj, fallback_label: str):
 
 @commute_bp.post("/api/commute/compare")
 def api_commute_compare():
+    """Compare commute alternatives using Haversine straight-line distance and grid AQ."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -54,21 +55,10 @@ def api_commute_compare():
     mid_lat = round((o_lat + d_lat) / 2.0, 4)
     mid_lon = round((o_lon + d_lon) / 2.0, 4)
 
-    us_aqi = None
-    pm2_5 = None
     try:
-        env = fetch_environmental_data(
-            mid_lat,
-            mid_lon,
-            aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-            weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-            timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-            use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-        )
-        pm2_5 = env["pollutants"].get("pm2_5")
-        us_aqi = env["us_aqi"]
-        if us_aqi is None:
-            us_aqi = calculate_us_aqi_from_pm(pm2_5, env["pollutants"].get("pm10"))
+        resolved = fetch_resolved_environmental_context(mid_lat, mid_lon)
+        pm2_5 = resolved["env"]["pollutants"].get("pm2_5")
+        us_aqi = resolved["us_aqi"]
     except OpenMeteoError as exc:
         return api_error("UPSTREAM_ERROR", str(exc), 502, source="open-meteo")
 

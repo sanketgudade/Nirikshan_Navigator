@@ -110,6 +110,22 @@ def compare_commute_modes(
 
     options.sort(key=lambda x: x["score"], reverse=True)
     recommended = options[0]
+    limitations = [
+        CLEANROUTE_BANNER,
+        "Straight-line distance is computed with the Haversine formula; no external street routing engine is used.",
+        "Metro/bus availability depends on local transit coverage.",
+    ]
+    if pm2_5 is not None:
+        why_rec = (
+            f"{recommended['label']} scored highest ({recommended['score']}/100) by balancing "
+            "city-scale exposure estimate, estimated travel time, and UK DEFRA 2023 CO₂ impact."
+        )
+    else:
+        why_rec = (
+            f"{recommended['label']} scored highest ({recommended['score']}/100) using UK DEFRA 2023 "
+            "CO₂ intensity and estimated travel time; PM2.5 exposure comparison was unavailable."
+        )
+        limitations.append("Midpoint PM2.5 concentration was unavailable, so relative exposure was omitted from scoring.")
 
     return {
         "origin": {"name": origin_name, "latitude": origin_lat, "longitude": origin_lon},
@@ -123,10 +139,7 @@ def compare_commute_modes(
             "provenance": "Live model data (Open-Meteo)",
         },
         "recommended": recommended,
-        "why_recommended": (
-            f"{recommended['label']} scored highest ({recommended['score']}/100) by balancing "
-            "city-scale exposure estimate, estimated travel time, and UK DEFRA 2023 CO₂ impact."
-        ),
+        "why_recommended": why_rec,
         "options": options,
         "scoring_algorithm": (
             "Weighted transparent score: 45% relative city-scale exposure estimate, "
@@ -134,9 +147,5 @@ def compare_commute_modes(
             "with feasibility adjustment for long walk (>5 km) or cycle (>18 km) trips."
         ),
         "banner": CLEANROUTE_BANNER,
-        "limitations": [
-            CLEANROUTE_BANNER,
-            "Straight-line distance is computed with the Haversine formula; no external street routing engine is used.",
-            "Metro/bus availability depends on local transit coverage.",
-        ],
+        "limitations": limitations,
     }

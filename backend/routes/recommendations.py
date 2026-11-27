@@ -2,10 +2,9 @@
 
 from flask import Blueprint, current_app, request
 from backend.models.database import get_preferences
-from backend.routes import extract_coordinates
-from backend.services.aqi_service import calculate_us_aqi_from_pm, identify_dominant_pollutant
+from backend.routes import extract_coordinates, fetch_resolved_environmental_context
 from backend.services.forecast_service import analyze_forecast
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.services.recommendation_service import build_daily_air_action_plan, generate_health_intelligence
 from backend.utils.constants import HEALTH_CATEGORIES
 from backend.utils.helpers import api_error, api_success
@@ -15,6 +14,7 @@ recommendations_bp = Blueprint("recommendations_api", __name__)
 
 
 def _handle_health_or_recommendations():
+    """Shared handler for personalized health guidance, daily plan, and activity windows."""
     body = request.get_json(silent=True) or {}
     lat, lon, city, err = extract_coordinates(allow_default=True)
     if err:
@@ -28,21 +28,13 @@ def _handle_health_or_recommendations():
     activity = sanitize_text(body.get("activity") or "walking", 40)
 
     try:
-        env = fetch_environmental_data(
-            lat,
-            lon,
-            aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-            weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-            timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-            use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-        )
+        resolved = fetch_resolved_environmental_context(lat, lon)
     except OpenMeteoError as exc:
         return api_error("UPSTREAM_ERROR", str(exc), 502, source="open-meteo")
 
-    us_aqi = env["us_aqi"]
-    if us_aqi is None:
-        us_aqi = calculate_us_aqi_from_pm(env["pollutants"].get("pm2_5"), env["pollutants"].get("pm10"))
-    dominant = identify_dominant_pollutant(env["pollutants"])
+    env = resolved["env"]
+    us_aqi = resolved["us_aqi"]
+    dominant = resolved["dominant"]
     forecast_analysis = analyze_forecast(env["hourly"], activity=activity)
 
     health = generate_health_intelligence(us_aqi, dominant, category=category, forecast_analysis=forecast_analysis)

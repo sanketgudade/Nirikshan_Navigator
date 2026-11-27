@@ -1,10 +1,9 @@
 """Indoor Air Guardian advisory endpoint."""
 
-from flask import Blueprint, current_app, request
-from backend.routes import extract_coordinates
-from backend.services.aqi_service import calculate_us_aqi_from_pm
+from flask import Blueprint, request
+from backend.routes import extract_coordinates, fetch_resolved_environmental_context
 from backend.services.indoor_service import analyze_indoor_environment
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.utils.helpers import api_error, api_success
 from backend.utils.validators import sanitize_text
 
@@ -13,6 +12,7 @@ indoor_bp = Blueprint("indoor_api", __name__)
 
 @indoor_bp.post("/api/indoor/analyze")
 def api_indoor_analyze():
+    """Analyze user-reported indoor factors alongside outdoor Open-Meteo conditions."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -25,16 +25,9 @@ def api_indoor_analyze():
         if err:
             return api_error("INVALID_INPUT", err, 400)
         try:
-            env = fetch_environmental_data(
-                lat,
-                lon,
-                aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-                weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-                timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-                use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-            )
-            outdoor_pm25 = env["pollutants"].get("pm2_5")
-            outdoor_us_aqi = env["us_aqi"] or calculate_us_aqi_from_pm(outdoor_pm25, env["pollutants"].get("pm10"))
+            resolved = fetch_resolved_environmental_context(lat, lon)
+            outdoor_pm25 = resolved["env"]["pollutants"].get("pm2_5")
+            outdoor_us_aqi = resolved["us_aqi"]
         except OpenMeteoError:
             pass
     else:

@@ -105,6 +105,10 @@ def analyze_indoor_environment(
             if window_status == "open" and outdoor_us_aqi is not None and outdoor_us_aqi > 100
             else "Coordinate window opening with lower outdoor US AQI forecast windows."
         ),
+        "household_habits_and_plants": (
+            "Adopt low-dust household habits: leave outdoor footwear at the entrance, wet-wipe surfaces, and avoid agarbatti/mosquito-coil smoke. "
+            "Indoor plants (such as snake plant, areca palm, or spider plant) add indoor greenery, though they do not replace timed cross-ventilation or HEPA filtration for fine PM2.5."
+        ),
     }
 
     return {

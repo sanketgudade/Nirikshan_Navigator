@@ -2,9 +2,9 @@
 
 from flask import Blueprint, current_app, request
 from backend.models.database import delete_saved_city, list_saved_cities, save_city
-from backend.services.aqi_service import calculate_us_aqi_from_pm, classify_us_aqi, identify_dominant_pollutant
+from backend.routes import fetch_resolved_environmental_context
 from backend.services.geocoding_service import GeocodingError, search_city
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.utils.constants import AQI_STANDARD
 from backend.utils.helpers import api_error, api_success
 from backend.utils.validators import sanitize_text, validate_coordinates
@@ -14,6 +14,7 @@ cities_bp = Blueprint("cities_api", __name__)
 
 @cities_bp.post("/api/cities/compare")
 def api_cities_compare():
+    """Compare 2 to 5 cities side by side under the unified US EPA AQI standard."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -55,25 +56,16 @@ def api_cities_compare():
             lon = hits[0]["longitude"]
 
         try:
-            env = fetch_environmental_data(
-                lat,
-                lon,
-                aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-                weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-                timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-                use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-            )
-            us_aqi = env["us_aqi"]
-            if us_aqi is None:
-                us_aqi = calculate_us_aqi_from_pm(env["pollutants"].get("pm2_5"), env["pollutants"].get("pm10"))
-            aqi_info = classify_us_aqi(us_aqi)
-            dom = identify_dominant_pollutant(env["pollutants"])
+            resolved = fetch_resolved_environmental_context(lat, lon)
+            env = resolved["env"]
+            aqi_info = resolved["aqi_info"]
+            dom = resolved["dominant"]
             compared.append(
                 {
                     "name": name,
                     "coordinates": env["coordinates"],
                     "aqi_standard": AQI_STANDARD,
-                    "us_aqi": us_aqi,
+                    "us_aqi": resolved["us_aqi"],
                     "category": aqi_info["category"],
                     "color": aqi_info["color"],
                     "dominant_pollutant": dom.get("label"),

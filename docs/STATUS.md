@@ -22,8 +22,8 @@
 - **Frontend UI (HTML5 / CSS3 / Vanilla JS / Chart.js / Leaflet)**:
   - `frontend/templates/`: `base.html`, `dashboard.html`, `assistant.html`, `air-map.html`, `health.html`, `commute.html`, `indoor.html`, `analytics.html`, `sustainability.html`, `cities.html`, `alerts.html`, `settings.html`
   - `frontend/static/css/`: `style.css`, `components.css`, `dashboard.css`, `responsive.css`
-  - `frontend/static/js/`: `api.js`, `app.js`, `dashboard.js`, `assistant.js`, `map.js`, `health.js`, `commute.js`, `indoor.js`, `analytics.js`, `sustainability.js`, `cities.js`
-- **Automated Test Suite**: 24 offline unit & integration tests across `tests/conftest.py` and `tests/test_*.py`
+  - `frontend/static/js/`: `api.js`, `app.js`, `dashboard.js`, `assistant.js`, `map.js`, `health.js`, `commute.js`, `indoor.js`, `analytics.js`, `sustainability.js`, `cities.js`, `alerts.js`, `settings.js`
+- **Automated Test Suite**: 32 offline unit & integration tests across `tests/conftest.py` and `tests/test_*.py`
 - **Documentation**: `README.md`, `docs/ARCHITECTURE.md`, `docs/API_DOCUMENTATION.md`, `docs/TESTING.md`, `docs/DATA_SOURCES.md`
 
 ## 3. Stubbed

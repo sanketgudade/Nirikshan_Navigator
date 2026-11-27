@@ -7,20 +7,31 @@ from backend.models.database import (
     get_chat_history,
     get_preferences,
 )
-from backend.routes import extract_coordinates
-from backend.services.aqi_service import calculate_us_aqi_from_pm, classify_us_aqi, identify_dominant_pollutant
+from backend.routes import extract_coordinates, fetch_resolved_environmental_context
 from backend.services.forecast_service import analyze_forecast
 from backend.services.gemini_service import ask_nirikshan_ai
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
+from backend.utils.cache import SlidingWindowRateLimiter
 from backend.utils.constants import AQI_STANDARD
 from backend.utils.helpers import api_error, api_success
 from backend.utils.validators import sanitize_text
 
 assistant_bp = Blueprint("assistant_api", __name__)
+_ai_rate_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=60)
 
 
 @assistant_bp.post("/api/assistant/chat")
 def api_assistant_chat():
+    """Handle conversational air-quality queries with rate limiting, live context, Gemini AI, and fallback."""
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "local").split(",")[0].strip()
+    per_min_cap = current_app.config.get("AI_RATE_LIMIT_PER_MIN", 15)
+    if not _ai_rate_limiter.allow(client_ip, max_requests=per_min_cap):
+        return api_error(
+            "RATE_LIMITED",
+            "Too many AI requests. Please wait a minute before sending another question.",
+            429,
+        )
+
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -54,22 +65,13 @@ def api_assistant_chat():
     aqi_category = "Unavailable"
 
     try:
-        env = fetch_environmental_data(
-            lat,
-            lon,
-            aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-            weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-            timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-            use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-        )
-        us_aqi = env["us_aqi"]
-        if us_aqi is None:
-            us_aqi = calculate_us_aqi_from_pm(env["pollutants"].get("pm2_5"), env["pollutants"].get("pm10"))
-        aqi_info = classify_us_aqi(us_aqi)
-        aqi_category = aqi_info["category"]
+        resolved = fetch_resolved_environmental_context(lat, lon)
+        env = resolved["env"]
+        us_aqi = resolved["us_aqi"]
+        aqi_category = resolved["aqi_info"]["category"]
         pollutants = env["pollutants"]
         weather = env["weather"]
-        dominant = identify_dominant_pollutant(pollutants)
+        dominant = resolved["dominant"]
         fc = analyze_forecast(env["hourly"], activity="walking")
         wins = (fc.get("activity_planner") or {}).get("recommended_windows") or []
         best_win = wins[0] if wins else None

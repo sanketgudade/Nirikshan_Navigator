@@ -1,4 +1,4 @@
-/* Dashboard Page Controller */
+/* Dashboard Page Controller — Clean Executive Overview + 24h Chart.js Graph */
 document.addEventListener("DOMContentLoaded", () => {
   const CACHE_KEY = "nirikshan_last_dashboard_v1";
   const errBox = document.getElementById("dashboardErrorBox");
@@ -7,6 +7,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const refreshBtn = document.getElementById("refreshDashboardBtn");
   const saveFavBtn = document.getElementById("saveFavoriteBtn");
   const savedBar = document.getElementById("savedCitiesBar");
+  let overviewChart = null;
+
+  const SHORT_POLLUTANT_NAMES = {
+    pm2_5: "Fine particles",
+    pm10: "Coarse dust",
+    ozone: "Surface ozone",
+    nitrogen_dioxide: "Traffic gas",
+    sulphur_dioxide: "Sulfur gas",
+    carbon_monoxide: "Combustion gas",
+  };
 
   async function loadSavedCities() {
     if (!savedBar) return;
@@ -51,17 +61,59 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function renderOverviewChart(hourly24) {
+    const canvas = document.getElementById("overviewTrendChart");
+    if (!canvas || typeof Chart === "undefined") return;
+    overviewChart?.destroy();
+
+    const rows = Array.isArray(hourly24) ? hourly24 : [];
+    const labels = rows.map((h) => (h.time || "").slice(11, 16));
+
+    overviewChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "US AQI",
+            data: rows.map((h) => h.us_aqi),
+            borderColor: "#10B981",
+            backgroundColor: "rgba(16, 185, 129, 0.14)",
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.35,
+            fill: true,
+          },
+          {
+            label: "PM2.5 (µg/m³)",
+            data: rows.map((h) => h.pm2_5),
+            borderColor: "#22D3EE",
+            borderWidth: 2,
+            pointRadius: 1.5,
+            tension: 0.35,
+            fill: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "top" } },
+        scales: { x: { ticks: { maxTicksLimit: 8 } } },
+      },
+    });
+  }
+
   function renderDashboard(d, isCachedFallback = false) {
     aqiSkeleton?.classList.add("hidden");
     aqiBody?.classList.remove("hidden");
 
-    const nowDate = new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "short", day: "numeric" });
-    document.getElementById("welcomeSubtext").textContent =
-      `Selected City: ${d.city} • ${nowDate} • Standard: US EPA AQI`;
+    const nowDate = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    document.getElementById("welcomeSubtext").textContent = `${d.city} • ${nowDate} • US EPA AQI`;
 
     NirikshanApp.setLastUpdated(d.fetched_at);
     document.getElementById("aqiCoordsLabel").textContent =
-      `Coordinates: ${d.coordinates.latitude}, ${d.coordinates.longitude} (${d.timezone || "auto"})`;
+      `Lat ${d.coordinates.latitude}, Lon ${d.coordinates.longitude}`;
 
     const aqiVal = d.us_aqi;
     const aqiNumEl = document.getElementById("aqiValueNumber");
@@ -75,79 +127,87 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("aqiInterpretation").textContent = d.aqi_info.interpretation || "";
     const pct = aqiVal !== null ? Math.max(0, Math.min(100, (aqiVal / 300) * 100)) : 0;
     document.getElementById("aqiGaugeMarker").style.left = `${pct}%`;
+    const gaugeTrack = document.getElementById("aqiGaugeTrack");
+    if (gaugeTrack) {
+      gaugeTrack.setAttribute("aria-label", `US AQI gauge at ${aqiVal ?? "unavailable"} (${d.aqi_info.category})`);
+    }
 
-    const exp = d.short_explanation || {};
-    document.getElementById("aqiShortExplanation").textContent =
-      exp.direct_answer || d.aqi_info.interpretation || "";
+    const dom = d.dominant_pollutant || {};
+    const domVal = dom.value !== null && dom.value !== undefined ? `${dom.value} ${dom.unit}` : "";
+    document.getElementById("dominantShortText").textContent =
+      `${dom.label || "Unavailable"}${domVal ? ` (${domVal})` : ""}`;
 
-    // Weather & City Environmental Score
-    const w = d.weather || {};
-    document.getElementById("tempVal").textContent = w.temperature_c !== null && w.temperature_c !== undefined ? `${w.temperature_c} °C` : "Not available";
-    document.getElementById("humidityVal").textContent = w.humidity_pct !== null && w.humidity_pct !== undefined ? `${w.humidity_pct}%` : "Not available";
-    document.getElementById("windVal").textContent = w.wind_speed_kmh !== null && w.wind_speed_kmh !== undefined ? `${w.wind_speed_kmh} km/h` : "Not available";
+    // 24h Trend Graph
+    renderOverviewChart(d.forecast_summary?.hourly_24h || []);
 
-    const scoreObj = d.city_environmental_score || {};
-    document.getElementById("cityScoreVal").textContent = scoreObj.score !== null && scoreObj.score !== undefined ? `${scoreObj.score} / 100` : "Not available";
-    document.getElementById("cityScoreGrade").textContent = scoreObj.grade || "Unavailable";
-    document.getElementById("cityScoreDisclaimer").textContent = scoreObj.disclaimer || "";
-
-    // Pollutant Cards
+    // Compact Pollutant Tiles
     const pGrid = document.getElementById("pollutantGrid");
     pGrid.innerHTML = (d.pollutant_cards || [])
       .map(
         (p) => `
-        <article class="card pollutant-card">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${NirikshanApp.escapeHtml(p.label)}</strong>
-            <span class="provenance-tag">${NirikshanApp.escapeHtml(p.provenance)}</span>
-          </div>
-          <div style="font-size:12px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(p.full_name)}</div>
-          <div class="pollutant-val">${NirikshanApp.escapeHtml(p.display_value)}</div>
-          <p style="margin:0; font-size:12.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(p.summary)}</p>
-        </article>`
-      )
-      .join("");
-
-    // Insights & Dominant Pollutant
-    const dom = d.dominant_pollutant || {};
-    const health = d.health_intelligence || {};
-    const bestWin = (d.forecast_summary?.activity_planner?.recommended_windows || [])[0];
-    document.getElementById("insightsBody").innerHTML = `
-      <div class="banner banner-info">
-        <div>
-          <strong>Dominant Pollutant: ${NirikshanApp.escapeHtml(dom.label || "Unavailable")}</strong>
-          <div style="font-size:13px; margin-top:4px;">${NirikshanApp.escapeHtml(dom.explanation || "")}</div>
-        </div>
-      </div>
-      <div>
-        <strong>Risk Level: <span class="badge ${NirikshanApp.getAqiBadgeClass(aqiVal)}">${NirikshanApp.escapeHtml(health.risk_level || "UNKNOWN")}</span></strong>
-        <p style="margin:6px 0 0 0; font-size:13.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(health.level_summary || "")}</p>
-      </div>
-      ${
-        bestWin
-          ? `<div class="banner banner-info">
-              <span><strong>Suggested Lower-AQI Window:</strong> Around ${NirikshanApp.escapeHtml(bestWin.hour_label)} (Forecast US AQI: ${bestWin.us_aqi}). ${NirikshanApp.escapeHtml(bestWin.suitability)}</span>
-            </div>`
-          : ""
-      }
-    `;
-
-    // Daily Air Action Plan
-    const plan = d.daily_action_plan || {};
-    document.getElementById("dailyPlanBody").innerHTML = (plan.slots || [])
-      .map(
-        (s) => `
-        <div style="padding:12px; border-radius:10px; border:1px solid var(--border-subtle); background:rgba(148,163,184,0.06);">
-          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-            <strong>${NirikshanApp.escapeHtml(s.period)}</strong>
-            <span class="badge badge-info">${s.projected_us_aqi !== null ? `US AQI ~${s.projected_us_aqi}` : "No forecast"}</span>
-          </div>
-          <div style="font-size:13.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(s.action)}</div>
+        <div class="pollutant-tile">
+          <div class="pollutant-tile-label">${NirikshanApp.escapeHtml(p.label)}</div>
+          <div class="pollutant-tile-sub">${NirikshanApp.escapeHtml(SHORT_POLLUTANT_NAMES[p.key] || "")}</div>
+          <div class="pollutant-tile-val">${NirikshanApp.escapeHtml(p.display_value)}</div>
         </div>`
       )
       .join("");
 
-    // Triggered alerts toast/banner
+    // Weather & City Environmental Score
+    const w = d.weather || {};
+    document.getElementById("tempVal").textContent = w.temperature_c !== null && w.temperature_c !== undefined ? `${w.temperature_c} °C` : "N/A";
+    document.getElementById("humidityVal").textContent = w.humidity_pct !== null && w.humidity_pct !== undefined ? `${w.humidity_pct}%` : "N/A";
+    document.getElementById("windVal").textContent = w.wind_speed_kmh !== null && w.wind_speed_kmh !== undefined ? `${w.wind_speed_kmh} km/h` : "N/A";
+
+    const scoreObj = d.city_environmental_score || {};
+    document.getElementById("cityScoreVal").textContent = scoreObj.score !== null && scoreObj.score !== undefined ? `${scoreObj.score} / 100` : "N/A";
+    document.getElementById("cityScoreGrade").textContent = scoreObj.grade || "Unavailable";
+
+    // Concise Quick Guidance + 1-line AI Insight
+    const health = d.health_intelligence || {};
+    const exp = d.short_explanation || {};
+    const bestWin = (d.forecast_summary?.activity_planner?.recommended_windows || [])[0];
+    document.getElementById("insightsBody").innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <strong>Outdoor Risk Level</strong>
+        <span class="badge ${NirikshanApp.getAqiBadgeClass(aqiVal)}">${NirikshanApp.escapeHtml(health.risk_level || "UNKNOWN")}</span>
+      </div>
+      <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(exp.suggested_action || health.level_summary || "")}</p>
+      ${
+        bestWin
+          ? `<div class="overview-summary-strip">
+              <strong>Best Lower-AQI Window:</strong> ${NirikshanApp.escapeHtml(bestWin.hour_label)} (US AQI ${bestWin.us_aqi}) &bull; <a href="/assistant">Ask Nirikshan AI</a>
+            </div>`
+          : `<a href="/assistant" style="font-size:13px;">Ask Nirikshan AI for personalized advice &rarr;</a>`
+      }
+    `;
+
+    // Compact Action Plan
+    const plan = d.daily_action_plan || {};
+    document.getElementById("dailyPlanBody").innerHTML = (plan.slots || [])
+      .map((s) => {
+        const shortPeriod = s.period.split(" ")[0];
+        const statusText =
+          s.projected_us_aqi === null
+            ? "Check forecast"
+            : s.projected_us_aqi <= 50
+            ? "Favorable outdoors"
+            : s.projected_us_aqi <= 100
+            ? "Moderate — pace intensity"
+            : s.projected_us_aqi <= 150
+            ? "Shorten strenuous exposure"
+            : "Prefer indoor activities";
+        return `
+          <div class="action-slot-row">
+            <div>
+              <strong>${NirikshanApp.escapeHtml(shortPeriod)}</strong>
+              <span style="font-size:12.5px; color:var(--text-secondary); margin-left:8px;">${NirikshanApp.escapeHtml(statusText)}</span>
+            </div>
+            <span class="badge badge-info">${s.projected_us_aqi !== null ? `US AQI ~${s.projected_us_aqi}` : "N/A"}</span>
+          </div>`;
+      })
+      .join("");
+
     if (!isCachedFallback && Array.isArray(d.triggered_alerts) && d.triggered_alerts.length) {
       const first = d.triggered_alerts[0];
       NirikshanApp.showToast(`Alert triggered: ${first.city} ${first.metric} reached ${first.current_value} (threshold ${first.threshold})`);
@@ -209,6 +269,17 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       NirikshanApp.showToast(err.message);
     }
+  });
+
+  document.querySelectorAll(".city-preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      NirikshanApp.setLocation({
+        city: btn.dataset.city,
+        latitude: Number(btn.dataset.lat),
+        longitude: Number(btn.dataset.lon),
+        source: "preset",
+      });
+    });
   });
 
   window.addEventListener("nirikshan:location-changed", loadDashboard);

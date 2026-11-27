@@ -11,6 +11,16 @@ CATEGORY_GUIDANCE = {
         "MODERATE": "Outdoor activity is acceptable for most people; pay attention if unusual symptoms occur during heavy exertion.",
         "HIGH": "Reduce prolonged or strenuous outdoor exertion and prefer indoor spaces with cleaner air.",
     },
+    "daily_office_commuter": {
+        "LOW": "Walking, cycling, or public transit commutes are all appropriate; favor low-emission options.",
+        "MODERATE": "Combine errands into one trip, prefer enclosed transit/metro during peak traffic hours, and avoid lingering at congested junctions.",
+        "HIGH": "Shift to enclosed metro/bus or work remotely if feasible, combine essential trips, and consider a well-fitted N95/FFP2 mask on dusty corridors.",
+    },
+    "family_kids_seniors": {
+        "LOW": "Family outdoor walks, school play, and senior strolls are generally appropriate.",
+        "MODERATE": "Schedule kids' outdoor play and seniors' walks during the cleanest forecast window and keep sessions shorter near traffic.",
+        "HIGH": "Keep young children and older adults indoors during peak smog hours, run HEPA filtration if available, and postpone outdoor errands.",
+    },
     "child": {
         "LOW": "Normal outdoor play is appropriate.",
         "MODERATE": "Consider shortening prolonged high-intensity outdoor play and monitoring comfort.",

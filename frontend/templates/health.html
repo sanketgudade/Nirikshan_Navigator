@@ -12,19 +12,21 @@
 </div>
 
 <div class="tab-bar" role="tablist" aria-label="Health and Exposure Sections">
-  <button class="tab-btn active" type="button" data-tab="tab-health" role="tab" aria-selected="true">Health Advisory & Planner</button>
-  <button class="tab-btn" type="button" data-tab="tab-exposure" role="tab" aria-selected="false">Personal Exposure Intelligence</button>
-  <button class="tab-btn" type="button" data-tab="tab-awareness" role="tab" aria-selected="false">Pollution Awareness Mode</button>
+  <button id="btn-tab-health" class="tab-btn active" type="button" data-tab="tab-health" role="tab" aria-selected="true" aria-controls="tab-health" tabindex="0">Health Advisory & Planner</button>
+  <button id="btn-tab-exposure" class="tab-btn" type="button" data-tab="tab-exposure" role="tab" aria-selected="false" aria-controls="tab-exposure" tabindex="-1">Personal Exposure Intelligence</button>
+  <button id="btn-tab-awareness" class="tab-btn" type="button" data-tab="tab-awareness" role="tab" aria-selected="false" aria-controls="tab-awareness" tabindex="-1">Pollution Awareness Mode</button>
 </div>
 
 <!-- Tab 1: Health Advisory + Activity Planner -->
-<section id="tab-health" class="stack-md">
+<section id="tab-health" class="stack-md" role="tabpanel" aria-labelledby="btn-tab-health">
   <div class="card">
     <form id="healthForm" class="grid-3" style="align-items:end;">
       <div class="form-group" style="margin:0;">
         <label for="healthCategorySelect" class="form-label">User Category (Optional)</label>
         <select id="healthCategorySelect" class="select">
           <option value="general_adult">General Adult</option>
+          <option value="daily_office_commuter">Daily Office Commuter</option>
+          <option value="family_kids_seniors">Family (Young Kids & Senior Citizens)</option>
           <option value="child">Child</option>
           <option value="older_adult">Older Adult</option>
           <option value="outdoor_worker">Outdoor Worker</option>
@@ -54,7 +56,7 @@
 </section>
 
 <!-- Tab 2: Personal Exposure Intelligence -->
-<section id="tab-exposure" class="stack-md hidden">
+<section id="tab-exposure" class="stack-md hidden" role="tabpanel" aria-labelledby="btn-tab-exposure">
   <div class="banner banner-info">
     <span><strong>Mandatory Disclaimer:</strong> Exposure Indicator = concentration (µg/m³) × duration (hours). This is a relative comparison tool, not a medical dose, inhaled-mass estimate, or clinical risk score. It ignores breathing rate, lung deposition, and individual physiology.</span>
   </div>
@@ -91,7 +93,7 @@
 </section>
 
 <!-- Tab 3: Pollution Awareness Mode -->
-<section id="tab-awareness" class="stack-md hidden">
+<section id="tab-awareness" class="stack-md hidden" role="tabpanel" aria-labelledby="btn-tab-awareness">
   <div class="card">
     <h2 class="card-title">Pollution Awareness Mode — Pollutants & US EPA AQI Guide</h2>
     <p class="card-subtitle">Clear explanations of major urban air pollutants, common sources, and practical exposure-reduction steps.</p>

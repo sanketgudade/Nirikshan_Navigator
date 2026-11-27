@@ -158,10 +158,15 @@ const NirikshanApp = (() => {
     const dropdown = document.getElementById("searchDropdown");
     let debounceTimer = null;
 
+    const setDropdownOpen = (isOpen) => {
+      dropdown?.classList.toggle("hidden", !isOpen);
+      searchInput?.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    };
+
     async function performSearch() {
       const q = (searchInput?.value || "").trim();
       if (q.length < 2) {
-        dropdown?.classList.add("hidden");
+        setDropdownOpen(false);
         return;
       }
       try {
@@ -170,7 +175,7 @@ const NirikshanApp = (() => {
         if (!dropdown) return;
         if (!items.length) {
           dropdown.innerHTML = '<div style="padding:10px 14px; font-size:13px; color:var(--text-secondary);">No matching locations found.</div>';
-          dropdown.classList.remove("hidden");
+          setDropdownOpen(true);
           return;
         }
         dropdown.innerHTML = items
@@ -182,7 +187,7 @@ const NirikshanApp = (() => {
             </button>`
           )
           .join("");
-        dropdown.classList.remove("hidden");
+        setDropdownOpen(true);
 
         dropdown.querySelectorAll(".search-result-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -193,14 +198,14 @@ const NirikshanApp = (() => {
               longitude: chosen.longitude,
               source: "search",
             });
-            dropdown.classList.add("hidden");
+            setDropdownOpen(false);
             if (searchInput) searchInput.value = "";
           });
         });
       } catch (err) {
         if (dropdown) {
           dropdown.innerHTML = `<div style="padding:10px 14px; font-size:13px; color:#F87171;">${escapeHtml(err.message)}</div>`;
-          dropdown.classList.remove("hidden");
+          setDropdownOpen(true);
         }
       }
     }
@@ -214,14 +219,37 @@ const NirikshanApp = (() => {
         if (e.key === "Enter") {
           e.preventDefault();
           performSearch();
+        } else if (e.key === "ArrowDown" && dropdown && !dropdown.classList.contains("hidden")) {
+          const firstOpt = dropdown.querySelector(".search-result-btn");
+          if (firstOpt) {
+            e.preventDefault();
+            firstOpt.focus();
+          }
+        } else if (e.key === "Escape") {
+          setDropdownOpen(false);
         }
       });
     }
+    dropdown?.addEventListener("keydown", (e) => {
+      const opts = Array.from(dropdown.querySelectorAll(".search-result-btn"));
+      const idx = opts.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" && idx >= 0 && idx < opts.length - 1) {
+        e.preventDefault();
+        opts[idx + 1].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (idx > 0) opts[idx - 1].focus();
+        else searchInput?.focus();
+      } else if (e.key === "Escape") {
+        setDropdownOpen(false);
+        searchInput?.focus();
+      }
+    });
     searchBtn?.addEventListener("click", performSearch);
 
     document.addEventListener("click", (e) => {
       if (dropdown && !e.target.closest(".search-wrap")) {
-        dropdown.classList.add("hidden");
+        setDropdownOpen(false);
       }
     });
 

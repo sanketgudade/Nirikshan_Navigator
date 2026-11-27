@@ -189,6 +189,8 @@ ACTIVITY_VENTILATION_FACTORS = {
 
 HEALTH_CATEGORIES = {
     "general_adult": "General Adult",
+    "daily_office_commuter": "Daily Office Commuter",
+    "family_kids_seniors": "Family (Young Kids & Senior Citizens)",
     "child": "Child",
     "older_adult": "Older Adult",
     "outdoor_worker": "Outdoor Worker",

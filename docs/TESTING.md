@@ -7,8 +7,8 @@ All automated tests run offline using `unittest.mock.patch` and temporary SQLite
 pytest -v tests/
 ```
 
-### Coverage Map (24 Tests across 6 Test Files)
-- `tests/test_api.py`: Flask startup, `/api/health`, mocked Open-Meteo `/api/air-quality`, invalid coordinates, invalid city search, missing upstream payload, API timeout, malformed JSON, 404 envelope.
+### Coverage Map (32 Tests across 6 Test Files)
+- `tests/test_api.py`: Flask startup, `/api/health`, mocked Open-Meteo `/api/air-quality`, `/api/dashboard` (including active alert triggering), `/api/forecast`, `/api/commute/compare`, `/api/indoor/analyze`, `/api/sustainability/calculate`, `/api/cities/compare`, `429` AI rate limiting, `413` oversized payload limit, invalid/NaN coordinates, invalid city search, missing upstream payload, API timeout, security headers (CSP, Permissions-Policy), malformed JSON, 404 envelope.
 - `tests/test_aqi.py`: US EPA AQI breakpoints, null preservation (`"Not available"`), City Environmental Score missing-data weight re-normalization, Pollution Spike Detector.
 - `tests/test_assistant.py`: Mocked `google-genai` JSON validation, deterministic fallback without API key, malformed AI JSON fallback.
 - `tests/test_recommendations.py`: LOW/MODERATE/HIGH health recommendations, Daily Air Action Plan, Indoor Air Guardian disclaimer, CleanRoute Haversine & grid disclaimer.

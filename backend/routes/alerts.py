@@ -11,6 +11,7 @@ VALID_METRICS = {"us_aqi", "pm2_5", "pm10"}
 
 @alerts_bp.get("/api/alerts")
 def api_get_alerts():
+    """List configured air-quality threshold alerts."""
     alerts = list_alerts(current_app.config["DATABASE_PATH"])
     return api_success(
         {
@@ -26,6 +27,7 @@ def api_get_alerts():
 
 @alerts_bp.post("/api/alerts")
 def api_create_alert():
+    """Validate and persist a new air-quality threshold alert."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON body is required.", 400)
@@ -61,6 +63,7 @@ def api_create_alert():
 
 @alerts_bp.delete("/api/alerts/<int:alert_id>")
 def api_delete_alert(alert_id: int):
+    """Delete an alert rule by ID."""
     deleted = delete_alert(current_app.config["DATABASE_PATH"], alert_id)
     if not deleted:
         return api_error("NOT_FOUND", "Alert not found.", 404)

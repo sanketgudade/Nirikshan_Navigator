@@ -2,7 +2,22 @@
 
 import pytest
 from app import create_app
+from backend.routes.assistant import _ai_rate_limiter
+from backend.services.geocoding_service import _geocode_cache
+from backend.services.open_meteo_service import _aq_cache
 from config import TestingConfig
+
+
+@pytest.fixture(autouse=True)
+def clear_service_caches():
+    """Ensure in-memory TTL caches and rate limiters are reset before each test."""
+    _geocode_cache.clear()
+    _aq_cache.clear()
+    _ai_rate_limiter.reset()
+    yield
+    _geocode_cache.clear()
+    _aq_cache.clear()
+    _ai_rate_limiter.reset()
 
 
 @pytest.fixture()

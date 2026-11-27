@@ -2,17 +2,11 @@
 
 from flask import Blueprint, current_app, request
 from backend.models.database import get_preferences, list_alerts, mark_alert_triggered, save_snapshot
-from backend.routes import extract_coordinates
-from backend.services.aqi_service import (
-    calculate_us_aqi_from_pm,
-    classify_us_aqi,
-    compute_city_environmental_score,
-    format_pollutant_cards,
-    identify_dominant_pollutant,
-)
+from backend.routes import extract_coordinates, fetch_resolved_environmental_context
+from backend.services.aqi_service import compute_city_environmental_score, format_pollutant_cards
 from backend.services.forecast_service import analyze_forecast
 from backend.services.gemini_service import ask_nirikshan_ai
-from backend.services.open_meteo_service import OpenMeteoError, fetch_environmental_data
+from backend.services.open_meteo_service import OpenMeteoError
 from backend.services.recommendation_service import build_daily_air_action_plan, generate_health_intelligence
 from backend.utils.constants import AQI_STANDARD, POLLUTANT_METADATA
 from backend.utils.helpers import api_error, api_success
@@ -21,45 +15,10 @@ from backend.utils.validators import sanitize_text
 dashboard_bp = Blueprint("dashboard_api", __name__)
 
 
-@dashboard_bp.get("/api/dashboard")
-def api_dashboard():
-    lat, lon, city, err = extract_coordinates(allow_default=True)
-    if err:
-        return api_error("INVALID_INPUT", err, 400)
-
-    prefs = get_preferences(current_app.config["DATABASE_PATH"])
-    category = sanitize_text(request.args.get("category") or prefs.get("health_category") or "general_adult", 50)
-    include_ai = request.args.get("ai", "0") == "1"
-
-    try:
-        env = fetch_environmental_data(
-            lat,
-            lon,
-            aq_url=current_app.config["OPEN_METEO_AQ_URL"],
-            weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
-            timeout=current_app.config["OPEN_METEO_TIMEOUT"],
-            use_cache=current_app.config["CACHE_TTL_SECONDS"] > 0,
-        )
-    except OpenMeteoError as exc:
-        return api_error("UPSTREAM_ERROR", str(exc), 502, source="open-meteo")
-
-    us_aqi = env["us_aqi"]
-    aqi_calculated = False
-    if us_aqi is None:
-        us_aqi = calculate_us_aqi_from_pm(env["pollutants"].get("pm2_5"), env["pollutants"].get("pm10"))
-        aqi_calculated = us_aqi is not None
-
-    aqi_info = classify_us_aqi(us_aqi)
-    dominant = identify_dominant_pollutant(env["pollutants"])
-    pollutant_cards = format_pollutant_cards(env["pollutants"])
-    forecast_analysis = analyze_forecast(env["hourly"], activity="walking")
-    health_intel = generate_health_intelligence(us_aqi, dominant, category=category, forecast_analysis=forecast_analysis)
-    daily_plan = build_daily_air_action_plan(city, us_aqi, dominant, forecast_analysis, category=category)
-    env_score = compute_city_environmental_score(us_aqi, env["pollutants"])
-
-    # Persist snapshot for analytics & spike history
+def _persist_dashboard_snapshot(db_path: str, city: str, env: dict, us_aqi) -> None:
+    """Persist live Open-Meteo readings to SQLite for historical analytics."""
     save_snapshot(
-        current_app.config["DATABASE_PATH"],
+        db_path,
         {
             "city": city,
             "latitude": env["coordinates"]["latitude"],
@@ -77,20 +36,22 @@ def api_dashboard():
         },
     )
 
-    # Evaluate active alerts for current metrics
-    triggered_alerts = []
+
+def _evaluate_active_alerts(db_path: str, us_aqi, pollutants: dict) -> list:
+    """Check active user threshold alerts against current readings and record triggers."""
+    triggered = []
     metric_values = {
         "us_aqi": us_aqi,
-        "pm2_5": env["pollutants"].get("pm2_5"),
-        "pm10": env["pollutants"].get("pm10"),
+        "pm2_5": pollutants.get("pm2_5"),
+        "pm10": pollutants.get("pm10"),
     }
-    for alert in list_alerts(current_app.config["DATABASE_PATH"]):
+    for alert in list_alerts(db_path):
         if not alert.get("active"):
             continue
         val = metric_values.get(alert["metric"])
         if val is not None and float(val) >= float(alert["threshold"]):
-            mark_alert_triggered(current_app.config["DATABASE_PATH"], alert["id"])
-            triggered_alerts.append(
+            mark_alert_triggered(db_path, alert["id"])
+            triggered.append(
                 {
                     "id": alert["id"],
                     "city": alert["city"],
@@ -99,6 +60,39 @@ def api_dashboard():
                     "current_value": val,
                 }
             )
+    return triggered
+
+
+@dashboard_bp.get("/api/dashboard")
+def api_dashboard():
+    """Aggregate live Open-Meteo data, City Score, forecast windows, and alerts."""
+    lat, lon, city, err = extract_coordinates(allow_default=True)
+    if err:
+        return api_error("INVALID_INPUT", err, 400)
+
+    prefs = get_preferences(current_app.config["DATABASE_PATH"])
+    category = sanitize_text(request.args.get("category") or prefs.get("health_category") or "general_adult", 50)
+    include_ai = request.args.get("ai", "0") == "1"
+
+    try:
+        resolved = fetch_resolved_environmental_context(lat, lon)
+    except OpenMeteoError as exc:
+        return api_error("UPSTREAM_ERROR", str(exc), 502, source="open-meteo")
+
+    env = resolved["env"]
+    us_aqi = resolved["us_aqi"]
+    aqi_calculated = resolved["aqi_calculated"]
+    aqi_info = resolved["aqi_info"]
+    dominant = resolved["dominant"]
+    pollutant_cards = format_pollutant_cards(env["pollutants"])
+    forecast_analysis = analyze_forecast(env["hourly"], activity="walking")
+    health_intel = generate_health_intelligence(us_aqi, dominant, category=category, forecast_analysis=forecast_analysis)
+    daily_plan = build_daily_air_action_plan(city, us_aqi, dominant, forecast_analysis, category=category)
+    env_score = compute_city_environmental_score(us_aqi, env["pollutants"])
+
+    db_path = current_app.config["DATABASE_PATH"]
+    _persist_dashboard_snapshot(db_path, city, env, us_aqi)
+    triggered_alerts = _evaluate_active_alerts(db_path, us_aqi, env["pollutants"])
 
     best_win = (forecast_analysis.get("activity_planner") or {}).get("recommended_windows") or []
     ai_context = {

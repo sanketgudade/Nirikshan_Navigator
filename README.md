@@ -33,6 +33,16 @@
 
 Unlike conventional AQI dashboards that display only raw numbers, Nirikshan Navigator combines atmospheric model data, transparent rule-based environmental analytics, and schema-validated generative AI to help citizens make practical daily decisions about outdoor exercise, personal exposure, indoor ventilation, urban commuting, and low-carbon mobility.
 
+### Chosen Vertical, Target Persona, Approach & Assumptions
+- **Chosen Vertical:** Hack2Skill **Challenge 6 – Urban Air Quality Assistant** (Environmental Technology, Public Health, Smart Cities & Sustainability).
+- **Target Persona:** Urban citizens, daily commuters, joggers/exercisers, parents, older adults, and respiratory/cardiovascular-sensitive individuals needing clear, context-aware air-quality decisions.
+- **Approach & Decision Logic:** Every user query and module first retrieves live modelled pollutants and hourly forecasts from Open-Meteo, enriches them with deterministic US EPA AQI classification, dominant-pollutant ratios, statistical spike rules, and UK DEFRA 2023 CO₂ factors, and then grounds **Google Gemini (`gemini-2.0-flash`)** in that verified JSON context (falling back to a deterministic rule engine whenever Gemini is unconfigured, timed out, or malformed).
+- **Key Assumptions Made:**
+  1. **AQI Standard:** Open-Meteo supplies `us_aqi` (US EPA AQI) and does not provide Indian CPCB AQI; all readings and thresholds strictly use **US EPA AQI**.
+  2. **Spatial Resolution:** Open-Meteo atmospheric models operate at ~11 km grid resolution rather than street-level physical sensors; CleanRoute straight-line distances use the Haversine formula and typical urban speeds.
+  3. **Exposure & Carbon Estimates:** Personal Exposure Indicator (`PM2.5 µg/m³ × hours`) is a relative comparison metric (not a clinical dose), and EcoImpact CO₂ savings use published UK DEFRA 2023 factors vs. a 192 g/km petrol car baseline.
+  4. **Advisory Scope & Privacy:** All health and indoor guidance is informational (not medical advice), and guest mode persists preferences locally in SQLite without collecting personal PII.
+
 ---
 
 ## 2. Problem Statement & Solution
@@ -331,10 +341,10 @@ Nirikshan-Navigator/
 │   ├── templates/                      # 12 Jinja2 HTML5 templates (base + 11 views)
 │   └── static/
 │       ├── css/                        # style.css, components.css, dashboard.css, responsive.css
-│       ├── js/                         # api.js, app.js + 9 modular view controllers
+│       ├── js/                         # api.js, app.js + 11 modular view controllers
 │       └── images/logo.svg             # Custom vector logo
 │
-├── tests/                              # 24 offline pytest tests with mocked APIs
+├── tests/                              # 32 offline pytest tests with mocked APIs
 │   ├── conftest.py
 │   ├── test_api.py
 │   ├── test_aqi.py
@@ -485,11 +495,23 @@ Run the automated offline test suite (all external HTTP & Gemini calls are mocke
 pytest -v tests/
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for the complete 24-test coverage map and manual mobile (`375px`), keyboard navigation, and `prefers-reduced-motion` QA steps, and see [docs/STATUS.md](docs/STATUS.md) for current verification status.
+See [docs/TESTING.md](docs/TESTING.md) for the complete 32-test coverage map and manual mobile (`375px`), keyboard navigation, and `prefers-reduced-motion` QA steps, and see [docs/STATUS.md](docs/STATUS.md) for current verification status.
 
 ---
 
-## 13. Live Demonstration Walkthrough
+## 13. Evaluator Quick-Start & Demonstration Walkthrough
+
+### Sample Inputs for Evaluators (All Live Open-Meteo Data — Zero Mocked Readings)
+| Feature | Sample Input to Try | Expected Output |
+|---|---|---|
+| **Quick Indian Cities** (`/dashboard`) | Click `Pune`, `Delhi`, `Mumbai`, or `Bengaluru` preset chip | Live Open-Meteo US AQI, 24h Chart.js curve, 6 pollutants, City Score |
+| **Nirikshan AI** (`/assistant`) | Profile: `Family (Young Kids & Senior Citizens)` · Prompt: *"Should children play outdoors today?"* | Grounded answer + Explainable AI panel (data used, reasoning, limitations) |
+| **Health & Exposure** (`/health`) | Category: `Daily Office Commuter` · Exposure duration: `1.5` hrs | `LOW`/`MODERATE`/`HIGH` advisory, best outdoor windows & `PM2.5 × 1.5` indicator |
+| **CleanRoute AI** (`/commute`) | Origin: `Pune` · Destination: `Pimpri-Chinchwad` | Haversine distance, grid AQ exposure, UK DEFRA 2023 CO₂ savings & mode ranking |
+| **Indoor Air Guardian** (`/indoor`) | Ventilation: `Poor`, Cooking: `High`, Filtration: `HEPA` | Ventilation timing, exhaust, dust/smoke, filter & indoor plants/habits guidance |
+| **EcoImpact** (`/sustainability`) | Mode: `Metro / Rail`, Distance: `10` km | Estimated `1,510 g` CO₂ avoided vs. petrol car (UK DEFRA 2023) |
+
+### Step-by-Step Demo Flow
 
 1. Open `/dashboard` for **Pune, Maharashtra** and inspect live Open-Meteo **US AQI**, gauge, weather, City Environmental Score, and Daily Air Action Plan.
 2. Check the **Dominant Pollutant** and **6 Pollutant Cards** (noting explicit provenance tags and `"Not available"` for any null feed).
@@ -515,11 +537,11 @@ The repository includes [Procfile](Procfile), [runtime.txt](runtime.txt), and [r
 ---
 
 ## 15. Security & Privacy Engineering
-- API credentials and secrets are read strictly from environment variables; `.env`, `*.db`, `venv/`, and logs are excluded via [.gitignore](file:///c:/Users/SANKET/Desktop/GOOGLE_DEV/.gitignore).
+- API credentials and secrets are read strictly from environment variables; `.env`, `*.db`, `venv/`, and logs are excluded via [.gitignore](.gitignore).
 - Guest mode by default — no unnecessary personal information is collected.
 - All user inputs (coordinates, city queries, thresholds, durations, chat messages) undergo server-side validation and sanitization ([validators.py](backend/utils/validators.py)).
 - Frontend DOM rendering escapes dynamic values via `NirikshanApp.escapeHtml()` / `textContent` to prevent XSS.
-- Security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`) are attached on every response.
+- Security headers (`Content-Security-Policy`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`), `1 MB` payload cap (`413`), per-IP AI rate limiting (`429`), `NaN`/`Inf` rejection, and same-origin production CORS default protect all endpoints.
 - Gemini prompts are logged only by 16-char SHA-256 hash, latency, and fallback flag — never raw prompt text or API keys.
 
 ---

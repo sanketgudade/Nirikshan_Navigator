@@ -21,7 +21,7 @@
 
 <div class="grid-2" style="grid-template-columns: 2fr 1fr;">
   <section class="card" aria-label="Interactive Pollution Map">
-    <div id="pollutionMap" class="map-container"></div>
+    <div id="pollutionMap" class="map-container" role="region" aria-label="Interactive OpenStreetMap pollution view"></div>
     <div class="legend-row" aria-label="US EPA AQI Color Legend">
       <span class="legend-chip"><span class="legend-dot" style="background:#10B981;"></span>0–50 Good</span>
       <span class="legend-chip"><span class="legend-dot" style="background:#F59E0B;"></span>51–100 Moderate</span>
@@ -40,7 +40,7 @@
       </div>
       <span class="provenance-tag">Live model data (Open-Meteo)</span>
     </div>
-    <div id="mapDetailsPanel" class="stack-md">
+    <div id="mapDetailsPanel" class="stack-md" aria-live="polite">
       <div class="skeleton" style="height:220px;"></div>
     </div>
   </aside>

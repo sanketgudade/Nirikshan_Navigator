@@ -1,8 +1,14 @@
 """Shared route helpers and Flask blueprint registration."""
 
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 from flask import current_app, request
 from backend.models.database import get_preferences
+from backend.services.aqi_service import (
+    calculate_us_aqi_from_pm,
+    classify_us_aqi,
+    identify_dominant_pollutant,
+)
+from backend.services.open_meteo_service import fetch_environmental_data
 from backend.utils.validators import sanitize_text, validate_coordinates
 
 
@@ -29,6 +35,38 @@ def extract_coordinates(allow_default: bool = False) -> Tuple[Optional[float], O
     if not city:
         city = f"{lat}, {lon}"
     return lat, lon, city, None
+
+
+def fetch_resolved_environmental_context(lat: float, lon: float) -> Dict:
+    """
+    Retrieve normalized Open-Meteo data and enrich it with US EPA AQI fallback,
+    AQI classification, and dominant pollutant analysis in one shared call path.
+    """
+    cache_ttl = current_app.config.get("CACHE_TTL_SECONDS", 300)
+    env = fetch_environmental_data(
+        lat,
+        lon,
+        aq_url=current_app.config["OPEN_METEO_AQ_URL"],
+        weather_url=current_app.config["OPEN_METEO_WEATHER_URL"],
+        timeout=current_app.config["OPEN_METEO_TIMEOUT"],
+        use_cache=cache_ttl > 0,
+        cache_ttl=cache_ttl,
+    )
+    us_aqi = env["us_aqi"]
+    aqi_calculated = False
+    if us_aqi is None:
+        us_aqi = calculate_us_aqi_from_pm(
+            env["pollutants"].get("pm2_5"), env["pollutants"].get("pm10")
+        )
+        aqi_calculated = us_aqi is not None
+
+    return {
+        "env": env,
+        "us_aqi": us_aqi,
+        "aqi_calculated": aqi_calculated,
+        "aqi_info": classify_us_aqi(us_aqi),
+        "dominant": identify_dominant_pollutant(env["pollutants"]),
+    }
 
 
 def register_blueprints(app) -> None:
