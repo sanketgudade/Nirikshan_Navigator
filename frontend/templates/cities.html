@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Multi-City Environmental Comparison</h1>
+    <p class="page-subtitle">Compare 2 to 5 cities side by side using the same US EPA AQI standard and Open-Meteo model feed.</p>
+  </div>
+</div>
+
+<form id="compareCitiesForm" class="card" style="margin-bottom:18px;">
+  <div class="grid-4" style="align-items:end;">
+    <div class="form-group" style="margin:0;">
+      <label for="cityInput1" class="form-label">City 1</label>
+      <input id="cityInput1" class="input" type="text" value="Pune" required>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label for="cityInput2" class="form-label">City 2</label>
+      <input id="cityInput2" class="input" type="text" value="Mumbai" required>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label for="cityInput3" class="form-label">City 3 (Optional)</label>
+      <input id="cityInput3" class="input" type="text" value="Bengaluru">
+    </div>
+    <button type="submit" class="btn btn-primary">Compare Cities</button>
+  </div>
+</form>
+
+<div id="cityCompareError" class="hidden" style="margin-bottom:16px;"></div>
+<div id="cityCompareCards" class="grid-3" style="margin-bottom:18px;"></div>
+
+<article class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">US AQI & Particulate Comparison</h2>
+      <p class="card-subtitle">Unified US EPA AQI scale across all compared cities</p>
+    </div>
+    <span class="provenance-tag">Live model data (Open-Meteo)</span>
+  </div>
+  <div class="chart-box"><canvas id="cityCompareChart" aria-label="Multi-city comparison chart"></canvas></div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/cities.js') }}"></script>
+{% endblock %}

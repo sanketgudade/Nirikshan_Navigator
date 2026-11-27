@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Nirikshan Pollution Map</h1>
+    <p class="page-subtitle">City-level Open-Meteo atmospheric grid estimate (~11 km resolution) on OpenStreetMap.</p>
+  </div>
+  <div class="quick-actions-row">
+    <button id="mapUseMyLocBtn" class="btn btn-secondary" type="button">Use My Location (Permission)</button>
+    <button id="mapRefreshBtn" class="btn btn-primary" type="button">Refresh Map Data</button>
+  </div>
+</div>
+
+<div class="banner banner-info" style="margin-bottom:16px;">
+  <span><strong>Transparency Notice:</strong> Markers represent city-level modelled estimates from Open-Meteo (~11 km grid), NOT physical ground monitoring stations. Click anywhere on the map to inspect modelled grid readings at those coordinates.</span>
+</div>
+
+<div class="grid-2" style="grid-template-columns: 2fr 1fr;">
+  <section class="card" aria-label="Interactive Pollution Map">
+    <div id="pollutionMap" class="map-container"></div>
+    <div class="legend-row" aria-label="US EPA AQI Color Legend">
+      <span class="legend-chip"><span class="legend-dot" style="background:#10B981;"></span>0–50 Good</span>
+      <span class="legend-chip"><span class="legend-dot" style="background:#F59E0B;"></span>51–100 Moderate</span>
+      <span class="legend-chip"><span class="legend-dot" style="background:#F97316;"></span>101–150 Sensitive</span>
+      <span class="legend-chip"><span class="legend-dot" style="background:#EF4444;"></span>151–200 Unhealthy</span>
+      <span class="legend-chip"><span class="legend-dot" style="background:#A855F7;"></span>201–300 Very Unhealthy</span>
+      <span class="legend-chip"><span class="legend-dot" style="background:#7F1D1D;"></span>301+ Hazardous</span>
+    </div>
+  </section>
+
+  <aside class="card stack-md" aria-labelledby="mapDetailsTitle">
+    <div class="card-header" style="margin-bottom:0;">
+      <div>
+        <h2 id="mapDetailsTitle" class="card-title">Selected Point Details</h2>
+        <p class="card-subtitle">City-level modelled estimate (Open-Meteo)</p>
+      </div>
+      <span class="provenance-tag">Live model data (Open-Meteo)</span>
+    </div>
+    <div id="mapDetailsPanel" class="stack-md">
+      <div class="skeleton" style="height:220px;"></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}

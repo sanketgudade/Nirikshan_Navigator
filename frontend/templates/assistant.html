@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Nirikshan AI — Air Quality Intelligence Assistant</h1>
+    <p class="page-subtitle">Context-aware guidance backed by live Open-Meteo readings, Google Gemini, and deterministic safety rules.</p>
+  </div>
+  <div class="quick-actions-row">
+    <button id="clearChatBtn" class="btn btn-secondary" type="button">Clear Conversation</button>
+  </div>
+</div>
+
+<div class="grid-2" style="grid-template-columns: 2fr 1fr;">
+  <section class="card stack-md" aria-label="AI Chat Workspace">
+    <div class="quick-actions-row" id="suggestedPrompts">
+      <button type="button" class="btn btn-secondary prompt-chip">Is it safe to go jogging today?</button>
+      <button type="button" class="btn btn-secondary prompt-chip">Which pollutant is dominating today?</button>
+      <button type="button" class="btn btn-secondary prompt-chip">Should children play outdoors today?</button>
+      <button type="button" class="btn btn-secondary prompt-chip">How can I improve indoor air quality?</button>
+      <button type="button" class="btn btn-secondary prompt-chip">What is the best time to walk?</button>
+    </div>
+
+    <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+
+    <div id="typingIndicator" class="hidden" style="font-size:13px; color:var(--accent-secondary);">
+      Nirikshan AI is analyzing current environmental context...
+    </div>
+
+    <form id="chatForm" class="stack-md">
+      <div class="grid-2">
+        <div class="form-group" style="margin:0;">
+          <label for="chatActivityType" class="form-label">Activity Context</label>
+          <select id="chatActivityType" class="select">
+            <option value="general outdoor activity">General outdoor activity</option>
+            <option value="jogging">Jogging / Running</option>
+            <option value="walking">Walking</option>
+            <option value="cycling">Cycling</option>
+            <option value="children outdoor play">Children's outdoor play</option>
+            <option value="commuting">Daily commuting</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="chatHealthCategory" class="form-label">Profile Sensitivity</label>
+          <select id="chatHealthCategory" class="select">
+            <option value="general_adult">General Adult</option>
+            <option value="child">Child</option>
+            <option value="older_adult">Older Adult</option>
+            <option value="outdoor_worker">Outdoor Worker</option>
+            <option value="frequent_exerciser">Frequent Exerciser</option>
+            <option value="respiratory_sensitive">Respiratory-Sensitive</option>
+            <option value="cardiovascular_sensitive">Cardiovascular-Sensitive</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <label for="chatInput" class="sr-only">Ask Nirikshan AI a question</label>
+        <input id="chatInput" class="input" type="text" placeholder="Ask about outdoor safety, dominant pollutants, indoor tips, or commuting..." required>
+        <button id="chatSendBtn" class="btn btn-primary" type="submit">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="card stack-md" aria-labelledby="explainableHeading">
+    <div>
+      <h2 id="explainableHeading" class="card-title">Explainable AI Panel</h2>
+      <p class="card-subtitle">Data used, reasoning, qualitative confidence, and limitations</p>
+    </div>
+    <div id="explainablePanel" class="stack-md">
+      <div class="empty-state">Ask a question to inspect the structured reasoning, data sources, and uncertainty notes behind the response.</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>
+{% endblock %}

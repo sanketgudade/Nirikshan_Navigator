@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>EcoImpact Tracker & Eco-Challenges</h1>
+    <p class="page-subtitle">Log lower-emission mobility choices and track estimated CO₂ avoided using documented UK DEFRA 2023 emission factors.</p>
+  </div>
+</div>
+
+<div class="banner banner-info" style="margin-bottom:18px;">
+  <span><strong>Methodology Transparency:</strong> All CO₂ savings are <em>estimated using published UK DEFRA 2023 emission factors</em> compared with an average petrol car (192 g CO₂/km) — never claimed as directly measured.</span>
+</div>
+
+<div class="grid-4" id="ecoStatsGrid" style="margin-bottom:18px;"></div>
+
+<div class="grid-2">
+  <form id="ecoForm" class="card stack-md">
+    <h2 class="card-title">Log Sustainable Commute Action</h2>
+    <div class="form-group">
+      <label for="ecoActivityType" class="form-label">Transport Mode</label>
+      <select id="ecoActivityType" class="select">
+        <option value="metro">Metro / Rail (41 g CO₂/km)</option>
+        <option value="bus">Public Bus (82 g CO₂/km)</option>
+        <option value="carpool">Carpool — 2 occupants (96 g CO₂/km)</option>
+        <option value="cycle">Cycling (0 g CO₂/km)</option>
+        <option value="walk">Walking (0 g CO₂/km)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="ecoDistance" class="form-label">Trip Distance (km)</label>
+      <input id="ecoDistance" class="input" type="number" step="0.5" min="0.1" max="2000" value="8" required>
+    </div>
+    <div class="form-group">
+      <label for="ecoNotes" class="form-label">Optional Note</label>
+      <input id="ecoNotes" class="input" type="text" placeholder="e.g., Campus commute by metro">
+    </div>
+    <button type="submit" class="btn btn-primary">Record & Calculate Estimated CO₂ Saved</button>
+    <div id="ecoCalcBanner"></div>
+  </form>
+
+  <article class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Estimated CO₂ Savings by Mode</h2>
+        <p class="card-subtitle">Cumulative grams CO₂ avoided (UK DEFRA 2023 factors)</p>
+      </div>
+      <span class="provenance-tag">Computed by Nirikshan</span>
+    </div>
+    <div class="chart-box"><canvas id="ecoBreakdownChart" aria-label="CO2 savings breakdown chart"></canvas></div>
+  </article>
+</div>
+
+<div class="grid-2" style="margin-top:18px;">
+  <article class="card">
+    <h2 class="card-title" style="margin-bottom:12px;">Eco-Challenges</h2>
+    <div id="ecoChallengesList" class="stack-md"></div>
+  </article>
+
+  <article class="card">
+    <h2 class="card-title" style="margin-bottom:12px;">Recent Logged Actions</h2>
+    <div id="ecoHistoryList"></div>
+  </article>
+</div>
+
+<details class="card" style="margin-top:18px;">
+  <summary style="cursor:pointer; font-weight:700;">Methodology: Documented CO₂ Emission Factors (UK DEFRA 2023)</summary>
+  <p style="font-size:13.5px; color:var(--text-secondary); margin:10px 0;">
+    Formula: <code>CO₂ Savings (g) = (192 − chosen_mode_factor) × distance_km</code>.
+  </p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Mode</th><th>g CO₂ per km</th><th>Source</th></tr></thead>
+      <tbody>
+        <tr><td>Petrol car (avg baseline)</td><td>192</td><td>UK DEFRA 2023</td></tr>
+        <tr><td>Public bus (avg occupancy)</td><td>82</td><td>UK DEFRA 2023</td></tr>
+        <tr><td>Metro / rail</td><td>41</td><td>UK DEFRA 2023</td></tr>
+        <tr><td>Carpool (2 occupants)</td><td>96</td><td>Derived (192 / 2, UK DEFRA 2023)</td></tr>
+        <tr><td>Cycling / Walking</td><td>0</td><td>Zero tailpipe emissions</td></tr>
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/sustainability.js') }}"></script>
+{% endblock %}

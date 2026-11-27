@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Indoor Air Guardian</h1>
+    <p class="page-subtitle">Rule-based indoor ventilation, cooking exhaust, dust, smoke, and filter advisory system.</p>
+  </div>
+</div>
+
+<div class="banner banner-info" style="margin-bottom:18px;">
+  <span><strong>Advisory System Only:</strong> Nirikshan Navigator does NOT measure actual indoor air quality using outdoor APIs. Guidance combines your self-reported indoor conditions with live outdoor Open-Meteo estimates.</span>
+</div>
+
+<div class="grid-2" style="grid-template-columns: 1fr 1.4fr;">
+  <form id="indoorForm" class="card stack-md">
+    <h2 class="card-title">Indoor Environment Profile</h2>
+    <div class="form-group">
+      <label for="inVentilation" class="form-label">Ventilation Condition</label>
+      <select id="inVentilation" class="select">
+        <option value="good">Good cross-ventilation</option>
+        <option value="moderate" selected>Moderate airflow</option>
+        <option value="poor">Poor / closed room</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inCooking" class="form-label">Cooking Frequency</label>
+      <select id="inCooking" class="select">
+        <option value="low">Low</option>
+        <option value="moderate" selected>Moderate (daily meals)</option>
+        <option value="high">High / frequent frying</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inWindow" class="form-label">Current Window Status</label>
+      <select id="inWindow" class="select">
+        <option value="closed">Closed</option>
+        <option value="partially_open" selected>Partially open</option>
+        <option value="open">Open</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inSmoking" class="form-label">Indoor Smoke Exposure (tobacco / incense)</label>
+      <select id="inSmoking" class="select">
+        <option value="none" selected>None</option>
+        <option value="occasional">Occasional</option>
+        <option value="frequent">Frequent</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inDust" class="form-label">Dust Conditions</label>
+      <select id="inDust" class="select">
+        <option value="low">Low</option>
+        <option value="moderate" selected>Moderate</option>
+        <option value="high">High (nearby construction/road dust)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inCleaning" class="form-label">Damp Cleaning Frequency</label>
+      <select id="inCleaning" class="select">
+        <option value="daily">Daily</option>
+        <option value="weekly" selected>Weekly</option>
+        <option value="infrequent">Infrequent</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="inFiltration" class="form-label">Indoor Filtration Availability</label>
+      <select id="inFiltration" class="select">
+        <option value="none" selected>None</option>
+        <option value="ac_basic">Basic AC mesh filter</option>
+        <option value="hepa">Portable HEPA air purifier</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Generate Indoor Advisory</button>
+  </form>
+
+  <section id="indoorResults" class="card">
+    <div class="empty-state">Select your indoor conditions and submit to receive tailored ventilation timing, exhaust, dust, and filter maintenance guidance.</div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/indoor.js') }}"></script>
+{% endblock %}

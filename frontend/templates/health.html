@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Health, Exposure & Pollution Awareness Intelligence</h1>
+    <p class="page-subtitle">Personalized US EPA AQI guidance, Smart Outdoor Activity Planner, Personal Exposure Indicator, and educational cards.</p>
+  </div>
+</div>
+
+<div class="banner banner-warning" style="margin-bottom:18px;">
+  <span><strong>Informational Guidance Only:</strong> This module provides general public-health information based on US EPA AQI breakpoints and is NOT a medical service or clinical diagnosis.</span>
+</div>
+
+<div class="tab-bar" role="tablist" aria-label="Health and Exposure Sections">
+  <button class="tab-btn active" type="button" data-tab="tab-health" role="tab" aria-selected="true">Health Advisory & Planner</button>
+  <button class="tab-btn" type="button" data-tab="tab-exposure" role="tab" aria-selected="false">Personal Exposure Intelligence</button>
+  <button class="tab-btn" type="button" data-tab="tab-awareness" role="tab" aria-selected="false">Pollution Awareness Mode</button>
+</div>
+
+<!-- Tab 1: Health Advisory + Activity Planner -->
+<section id="tab-health" class="stack-md">
+  <div class="card">
+    <form id="healthForm" class="grid-3" style="align-items:end;">
+      <div class="form-group" style="margin:0;">
+        <label for="healthCategorySelect" class="form-label">User Category (Optional)</label>
+        <select id="healthCategorySelect" class="select">
+          <option value="general_adult">General Adult</option>
+          <option value="child">Child</option>
+          <option value="older_adult">Older Adult</option>
+          <option value="outdoor_worker">Outdoor Worker</option>
+          <option value="frequent_exerciser">Frequent Exerciser</option>
+          <option value="respiratory_sensitive">Respiratory-Sensitive Individual</option>
+          <option value="cardiovascular_sensitive">Cardiovascular-Sensitive Individual</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label for="plannerActivitySelect" class="form-label">Planned Outdoor Activity</label>
+        <select id="plannerActivitySelect" class="select">
+          <option value="walking">Walking</option>
+          <option value="running">Running / Jogging</option>
+          <option value="cycling">Cycling</option>
+          <option value="outdoor_exercise">Outdoor Exercise</option>
+          <option value="children_outdoor">Children's Outdoor Activities</option>
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Analyze Health & Windows</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="healthResultsArea" class="grid-2"></div>
+  <div id="activityPlannerArea" class="card"></div>
+</section>
+
+<!-- Tab 2: Personal Exposure Intelligence -->
+<section id="tab-exposure" class="stack-md hidden">
+  <div class="banner banner-info">
+    <span><strong>Mandatory Disclaimer:</strong> Exposure Indicator = concentration (µg/m³) × duration (hours). This is a relative comparison tool, not a medical dose, inhaled-mass estimate, or clinical risk score. It ignores breathing rate, lung deposition, and individual physiology.</span>
+  </div>
+
+  <div class="grid-2">
+    <form id="exposureForm" class="card stack-md">
+      <h2 class="card-title">Estimate Relative PM2.5 Exposure Indicator</h2>
+      <div class="form-group">
+        <label for="expActivity" class="form-label">Activity Type</label>
+        <select id="expActivity" class="select">
+          <option value="walking">Walking</option>
+          <option value="jogging">Jogging</option>
+          <option value="cycling">Cycling</option>
+          <option value="commuting_transit">Commuting (Transit)</option>
+          <option value="outdoor_work">Outdoor Work</option>
+          <option value="resting">Resting Outdoors</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="expDuration" class="form-label">Outdoor Duration (hours, 0.1–24)</label>
+        <input id="expDuration" class="input" type="number" step="0.25" min="0.1" max="24" value="1.5" required>
+      </div>
+      <div class="form-group">
+        <label for="expPm25Override" class="form-label">PM2.5 (µg/m³) — leave blank to use live city Open-Meteo PM2.5</label>
+        <input id="expPm25Override" class="input" type="number" step="0.1" min="0" max="1500" placeholder="Uses live Open-Meteo PM2.5 if blank">
+      </div>
+      <button type="submit" class="btn btn-primary">Compute Exposure Indicator</button>
+    </form>
+
+    <div id="exposureOutput" class="card">
+      <div class="empty-state">Submit your outdoor duration and activity to calculate the relative PM2.5 exposure indicator and compare schedules.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Tab 3: Pollution Awareness Mode -->
+<section id="tab-awareness" class="stack-md hidden">
+  <div class="card">
+    <h2 class="card-title">Pollution Awareness Mode — Pollutants & US EPA AQI Guide</h2>
+    <p class="card-subtitle">Clear explanations of major urban air pollutants, common sources, and practical exposure-reduction steps.</p>
+  </div>
+  <div id="awarenessCardsGrid" class="grid-3"></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/health.js') }}"></script>
+{% endblock %}

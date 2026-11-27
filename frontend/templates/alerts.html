@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Smart Pollution Alerts</h1>
+    <p class="page-subtitle">Configure custom US AQI, PM2.5, or PM10 thresholds evaluated when environmental data is refreshed.</p>
+  </div>
+  <button id="enableNotifBtn" class="btn btn-secondary" type="button">Enable Browser Notifications</button>
+</div>
+
+<div class="banner banner-info" style="margin-bottom:18px;">
+  <span><strong>Evaluation Scope:</strong> Alerts are checked on demand whenever dashboard or location data is fetched; no background server daemon runs continuously.</span>
+</div>
+
+<div class="grid-2" style="grid-template-columns: 1fr 1.5fr;">
+  <form id="alertForm" class="card stack-md">
+    <h2 class="card-title">Create Threshold Alert</h2>
+    <div class="form-group">
+      <label for="alertCity" class="form-label">City</label>
+      <input id="alertCity" class="input" type="text" value="Pune" required>
+    </div>
+    <div class="form-group">
+      <label for="alertMetric" class="form-label">Metric</label>
+      <select id="alertMetric" class="select">
+        <option value="us_aqi">US AQI (US EPA)</option>
+        <option value="pm2_5">PM2.5 (µg/m³)</option>
+        <option value="pm10">PM10 (µg/m³)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="alertThreshold" class="form-label">Trigger Threshold</label>
+      <input id="alertThreshold" class="input" type="number" step="1" min="1" max="1000" value="100" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Save Alert Rule</button>
+  </form>
+
+  <section class="card">
+    <h2 class="card-title" style="margin-bottom:12px;">Configured Alert Rules</h2>
+    <div id="alertsList" class="stack-md"></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("alertForm");
+  const listEl = document.getElementById("alertsList");
+  const notifBtn = document.getElementById("enableNotifBtn");
+  const loc = NirikshanApp.getLocation();
+  document.getElementById("alertCity").value = loc.city;
+
+  notifBtn.addEventListener("click", async () => {
+    if (!("Notification" in window)) {
+      NirikshanApp.showToast("Browser notifications are not supported here.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    NirikshanApp.showToast(`Browser notification permission: ${perm}`);
+  });
+
+  async function loadAlerts() {
+    listEl.innerHTML = '<div class="skeleton" style="height:80px;"></div>';
+    try {
+      const res = await NirikshanAPI.get("/api/alerts");
+      const alerts = res.data.alerts || [];
+      if (!alerts.length) {
+        listEl.innerHTML = '<div class="empty-state">No alerts configured yet.</div>';
+        return;
+      }
+      listEl.innerHTML = alerts.map(a => `
+        <div class="banner banner-info">
+          <div>
+            <strong>${NirikshanApp.escapeHtml(a.city)}</strong> — ${NirikshanApp.escapeHtml(a.metric)} &ge; ${a.threshold}
+            <div style="font-size:12px; color:var(--text-secondary);">
+              Last triggered: ${a.last_triggered_at ? NirikshanApp.escapeHtml(a.last_triggered_at) : "Not triggered yet"}
+            </div>
+          </div>
+          <button class="btn btn-danger" type="button" data-del="${a.id}">Delete</button>
+        </div>
+      `).join("");
+      listEl.querySelectorAll("[data-del]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await NirikshanAPI.del(`/api/alerts/${btn.dataset.del}`);
+          NirikshanApp.showToast("Alert deleted.");
+          loadAlerts();
+        });
+      });
+    } catch (err) {
+      listEl.innerHTML = `<div class="banner banner-error">${NirikshanApp.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await NirikshanAPI.post("/api/alerts", {
+        city: document.getElementById("alertCity").value.trim(),
+        metric: document.getElementById("alertMetric").value,
+        threshold: parseFloat(document.getElementById("alertThreshold").value),
+      });
+      NirikshanApp.showToast("Alert rule created.");
+      loadAlerts();
+    } catch (err) {
+      NirikshanApp.showToast(err.message);
+    }
+  });
+
+  loadAlerts();
+});
+</script>
+{% endblock %}

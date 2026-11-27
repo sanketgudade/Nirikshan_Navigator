@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>CleanRoute AI — Smart Commute Intelligence</h1>
+    <p class="page-subtitle">Compare travel modes by city-scale exposure, straight-line travel time, and UK DEFRA 2023 CO₂ emissions.</p>
+  </div>
+</div>
+
+<div class="banner banner-warning" style="margin-bottom:18px;">
+  <span><strong>City-Scale Approximation Notice:</strong> Route-level pollution estimates use ~11 km grid data from Open-Meteo. This is a city-scale approximation, not street-level measurement. Distances use the Haversine straight-line formula (no street routing engine).</span>
+</div>
+
+<div class="grid-2" style="grid-template-columns: 1fr 1.6fr;">
+  <form id="commuteForm" class="card stack-md">
+    <h2 class="card-title">Plan & Compare Commute</h2>
+    <div class="form-group">
+      <label for="commuteOrigin" class="form-label">Starting Location (city or landmark)</label>
+      <input id="commuteOrigin" class="input" type="text" value="Pune" placeholder="e.g., Pune" required>
+    </div>
+    <div class="form-group">
+      <label for="commuteDest" class="form-label">Destination (city or area)</label>
+      <input id="commuteDest" class="input" type="text" value="Pimpri-Chinchwad" placeholder="e.g., Pimpri-Chinchwad" required>
+    </div>
+    <div class="form-group">
+      <label for="commutePref" class="form-label">Transport Preference</label>
+      <select id="commutePref" class="select">
+        <option value="public_transport">Public Transport</option>
+        <option value="walking">Walking</option>
+        <option value="cycling">Cycling</option>
+        <option value="driving">Driving</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Compare Commute Options</button>
+  </form>
+
+  <section id="commuteResults" class="card">
+    <div class="empty-state">Enter starting location and destination to compare travel time, city-scale exposure estimate, and CO₂ impact across commute modes.</div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/commute.js') }}"></script>
+{% endblock %}

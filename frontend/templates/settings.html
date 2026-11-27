@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Settings & Guest Preferences</h1>
+    <p class="page-subtitle">Configure default city, theme, sensitivity category, and inspect system/AI readiness.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <form id="settingsForm" class="card stack-md">
+    <h2 class="card-title">Guest Profile Preferences (SQLite)</h2>
+    <div class="form-group">
+      <label for="setTheme" class="form-label">Color Theme</label>
+      <select id="setTheme" class="select">
+        <option value="dark">Dark (Deep Navy)</option>
+        <option value="light">Light</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="setHealthCategory" class="form-label">Default Sensitivity Profile</label>
+      <select id="setHealthCategory" class="select">
+        <option value="general_adult">General Adult</option>
+        <option value="child">Child</option>
+        <option value="older_adult">Older Adult</option>
+        <option value="outdoor_worker">Outdoor Worker</option>
+        <option value="frequent_exerciser">Frequent Exerciser</option>
+        <option value="respiratory_sensitive">Respiratory-Sensitive Individual</option>
+        <option value="cardiovascular_sensitive">Cardiovascular-Sensitive Individual</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="setDefaultCity" class="form-label">Default City Label</label>
+      <input id="setDefaultCity" class="input" type="text" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Save Preferences</button>
+  </form>
+
+  <section class="card stack-md">
+    <h2 class="card-title">System & Data Standards Status</h2>
+    <div id="systemStatusPanel" class="stack-md">
+      <div class="skeleton" style="height:120px;"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const form = document.getElementById("settingsForm");
+  const statusEl = document.getElementById("systemStatusPanel");
+
+  try {
+    const [prefsRes, healthRes] = await Promise.all([
+      NirikshanAPI.get("/api/preferences"),
+      NirikshanAPI.get("/api/health"),
+    ]);
+    const p = prefsRes.data;
+    const h = healthRes.data;
+    document.getElementById("setTheme").value = p.theme || "dark";
+    document.getElementById("setHealthCategory").value = p.health_category || "general_adult";
+    document.getElementById("setDefaultCity").value = p.default_city || "Pune";
+
+    statusEl.innerHTML = `
+      <div class="banner banner-info"><span>Backend Status: <strong>${NirikshanApp.escapeHtml(h.status)}</strong> (v${NirikshanApp.escapeHtml(h.version)})</span></div>
+      <div class="banner banner-info"><span>Database: <strong>${h.database_ok ? "SQLite Connected" : "Unavailable"}</strong></span></div>
+      <div class="banner banner-info"><span>AI Engine: <strong>${h.gemini_configured ? "Google Gemini Configured + Fallback Ready" : "Deterministic Fallback Active (No Gemini Key Set)"}</strong></span></div>
+      <div class="banner banner-info"><span>AQI Standard: <strong>US EPA AQI</strong> (CPCB India AQI not provided by Open-Meteo)</span></div>
+    `;
+  } catch (err) {
+    statusEl.innerHTML = `<div class="banner banner-error">${NirikshanApp.escapeHtml(err.message)}</div>`;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const loc = NirikshanApp.getLocation();
+    const theme = document.getElementById("setTheme").value;
+    try {
+      await NirikshanAPI.post("/api/preferences", {
+        theme,
+        health_category: document.getElementById("setHealthCategory").value,
+        default_city: document.getElementById("setDefaultCity").value.trim(),
+        default_lat: loc.latitude,
+        default_lon: loc.longitude,
+      });
+      NirikshanApp.applyTheme(theme);
+      NirikshanApp.showToast("Preferences saved.");
+    } catch (err) {
+      NirikshanApp.showToast(err.message);
+    }
+  });
+});
+</script>
+{% endblock %}
