@@ -104,6 +104,75 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function renderPollutantTiles(pollutantCards) {
+    const pGrid = document.getElementById("pollutantGrid");
+    pGrid.innerHTML = (pollutantCards || [])
+      .map(
+        (p) => `
+        <div class="pollutant-tile">
+          <div class="pollutant-tile-label">${NirikshanApp.escapeHtml(p.label)}</div>
+          <div class="pollutant-tile-sub">${NirikshanApp.escapeHtml(SHORT_POLLUTANT_NAMES[p.key] || "")}</div>
+          <div class="pollutant-tile-val">${NirikshanApp.escapeHtml(p.display_value)}</div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderWeatherAndScore(weather, scoreObj) {
+    const w = weather || {};
+    document.getElementById("tempVal").textContent = w.temperature_c !== null && w.temperature_c !== undefined ? `${w.temperature_c} °C` : "N/A";
+    document.getElementById("humidityVal").textContent = w.humidity_pct !== null && w.humidity_pct !== undefined ? `${w.humidity_pct}%` : "N/A";
+    document.getElementById("windVal").textContent = w.wind_speed_kmh !== null && w.wind_speed_kmh !== undefined ? `${w.wind_speed_kmh} km/h` : "N/A";
+
+    const s = scoreObj || {};
+    document.getElementById("cityScoreVal").textContent = s.score !== null && s.score !== undefined ? `${s.score} / 100` : "N/A";
+    document.getElementById("cityScoreGrade").textContent = s.grade || "Unavailable";
+  }
+
+  function getSlotStatusText(projectedAqi) {
+    if (projectedAqi === null) return "Check forecast";
+    if (projectedAqi <= 50) return "Favorable outdoors";
+    if (projectedAqi <= 100) return "Moderate — pace intensity";
+    if (projectedAqi <= 150) return "Shorten strenuous exposure";
+    return "Prefer indoor activities";
+  }
+
+  function renderGuidanceAndPlan(d, aqiVal) {
+    const health = d.health_intelligence || {};
+    const exp = d.short_explanation || {};
+    const bestWin = (d.forecast_summary?.activity_planner?.recommended_windows || [])[0];
+    document.getElementById("insightsBody").innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <strong>Outdoor Risk Level</strong>
+        <span class="badge ${NirikshanApp.getAqiBadgeClass(aqiVal)}">${NirikshanApp.escapeHtml(health.risk_level || "UNKNOWN")}</span>
+      </div>
+      <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(exp.suggested_action || health.level_summary || "")}</p>
+      ${
+        bestWin
+          ? `<div class="overview-summary-strip">
+              <strong>Best Lower-AQI Window:</strong> ${NirikshanApp.escapeHtml(bestWin.hour_label)} (US AQI ${bestWin.us_aqi}) &bull; <a href="/assistant">Ask Nirikshan AI</a>
+            </div>`
+          : `<a href="/assistant" style="font-size:13px;">Ask Nirikshan AI for personalized advice &rarr;</a>`
+      }
+    `;
+
+    const plan = d.daily_action_plan || {};
+    document.getElementById("dailyPlanBody").innerHTML = (plan.slots || [])
+      .map((s) => {
+        const shortPeriod = s.period.split(" ")[0];
+        const statusText = getSlotStatusText(s.projected_us_aqi);
+        return `
+          <div class="action-slot-row">
+            <div>
+              <strong>${NirikshanApp.escapeHtml(shortPeriod)}</strong>
+              <span style="font-size:12.5px; color:var(--text-secondary); margin-left:8px;">${NirikshanApp.escapeHtml(statusText)}</span>
+            </div>
+            <span class="badge badge-info">${s.projected_us_aqi !== null ? `US AQI ~${s.projected_us_aqi}` : "N/A"}</span>
+          </div>`;
+      })
+      .join("");
+  }
+
   function renderDashboard(d, isCachedFallback = false) {
     aqiSkeleton?.classList.add("hidden");
     aqiBody?.classList.remove("hidden");
@@ -137,76 +206,10 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("dominantShortText").textContent =
       `${dom.label || "Unavailable"}${domVal ? ` (${domVal})` : ""}`;
 
-    // 24h Trend Graph
     renderOverviewChart(d.forecast_summary?.hourly_24h || []);
-
-    // Compact Pollutant Tiles
-    const pGrid = document.getElementById("pollutantGrid");
-    pGrid.innerHTML = (d.pollutant_cards || [])
-      .map(
-        (p) => `
-        <div class="pollutant-tile">
-          <div class="pollutant-tile-label">${NirikshanApp.escapeHtml(p.label)}</div>
-          <div class="pollutant-tile-sub">${NirikshanApp.escapeHtml(SHORT_POLLUTANT_NAMES[p.key] || "")}</div>
-          <div class="pollutant-tile-val">${NirikshanApp.escapeHtml(p.display_value)}</div>
-        </div>`
-      )
-      .join("");
-
-    // Weather & City Environmental Score
-    const w = d.weather || {};
-    document.getElementById("tempVal").textContent = w.temperature_c !== null && w.temperature_c !== undefined ? `${w.temperature_c} °C` : "N/A";
-    document.getElementById("humidityVal").textContent = w.humidity_pct !== null && w.humidity_pct !== undefined ? `${w.humidity_pct}%` : "N/A";
-    document.getElementById("windVal").textContent = w.wind_speed_kmh !== null && w.wind_speed_kmh !== undefined ? `${w.wind_speed_kmh} km/h` : "N/A";
-
-    const scoreObj = d.city_environmental_score || {};
-    document.getElementById("cityScoreVal").textContent = scoreObj.score !== null && scoreObj.score !== undefined ? `${scoreObj.score} / 100` : "N/A";
-    document.getElementById("cityScoreGrade").textContent = scoreObj.grade || "Unavailable";
-
-    // Concise Quick Guidance + 1-line AI Insight
-    const health = d.health_intelligence || {};
-    const exp = d.short_explanation || {};
-    const bestWin = (d.forecast_summary?.activity_planner?.recommended_windows || [])[0];
-    document.getElementById("insightsBody").innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <strong>Outdoor Risk Level</strong>
-        <span class="badge ${NirikshanApp.getAqiBadgeClass(aqiVal)}">${NirikshanApp.escapeHtml(health.risk_level || "UNKNOWN")}</span>
-      </div>
-      <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">${NirikshanApp.escapeHtml(exp.suggested_action || health.level_summary || "")}</p>
-      ${
-        bestWin
-          ? `<div class="overview-summary-strip">
-              <strong>Best Lower-AQI Window:</strong> ${NirikshanApp.escapeHtml(bestWin.hour_label)} (US AQI ${bestWin.us_aqi}) &bull; <a href="/assistant">Ask Nirikshan AI</a>
-            </div>`
-          : `<a href="/assistant" style="font-size:13px;">Ask Nirikshan AI for personalized advice &rarr;</a>`
-      }
-    `;
-
-    // Compact Action Plan
-    const plan = d.daily_action_plan || {};
-    document.getElementById("dailyPlanBody").innerHTML = (plan.slots || [])
-      .map((s) => {
-        const shortPeriod = s.period.split(" ")[0];
-        const statusText =
-          s.projected_us_aqi === null
-            ? "Check forecast"
-            : s.projected_us_aqi <= 50
-            ? "Favorable outdoors"
-            : s.projected_us_aqi <= 100
-            ? "Moderate — pace intensity"
-            : s.projected_us_aqi <= 150
-            ? "Shorten strenuous exposure"
-            : "Prefer indoor activities";
-        return `
-          <div class="action-slot-row">
-            <div>
-              <strong>${NirikshanApp.escapeHtml(shortPeriod)}</strong>
-              <span style="font-size:12.5px; color:var(--text-secondary); margin-left:8px;">${NirikshanApp.escapeHtml(statusText)}</span>
-            </div>
-            <span class="badge badge-info">${s.projected_us_aqi !== null ? `US AQI ~${s.projected_us_aqi}` : "N/A"}</span>
-          </div>`;
-      })
-      .join("");
+    renderPollutantTiles(d.pollutant_cards);
+    renderWeatherAndScore(d.weather, d.city_environmental_score);
+    renderGuidanceAndPlan(d, aqiVal);
 
     if (!isCachedFallback && Array.isArray(d.triggered_alerts) && d.triggered_alerts.length) {
       const first = d.triggered_alerts[0];

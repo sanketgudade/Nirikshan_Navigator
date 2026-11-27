@@ -1,6 +1,6 @@
 """US EPA AQI classification, sub-index fallback calculation, dominant pollutant, and City Environmental Score."""
 
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from backend.utils.constants import (
     AQI_STANDARD,
     AQI_STANDARD_LABEL,
@@ -11,8 +11,22 @@ from backend.utils.constants import (
     US_EPA_CATEGORIES,
 )
 
+SCORE_WEIGHTS = {
+    "us_aqi": 0.50,
+    "pm2_5": 0.25,
+    "pm10": 0.15,
+    "gases": 0.10,
+}
+SCORE_CAPS = {
+    "us_aqi": 300.0,
+    "pm2_5": 150.0,
+    "pm10": 250.0,
+    "nitrogen_dioxide": 200.0,
+    "ozone": 240.0,
+}
 
-def _linear_aqi(conc: float, breakpoints: list) -> Optional[int]:
+
+def _linear_aqi(conc: Optional[float], breakpoints: List[Tuple[float, float, int, int]]) -> Optional[int]:
     """Compute US EPA linear sub-index from concentration breakpoints."""
     if conc is None or conc < 0:
         return None
@@ -24,9 +38,16 @@ def _linear_aqi(conc: float, breakpoints: list) -> Optional[int]:
     return None
 
 
+def _normalize_sub_score(value: Optional[float], cap: float) -> Optional[float]:
+    """Linearly normalize a pollutant or AQI reading into a 0-100 cleanliness score."""
+    if value is None:
+        return None
+    return max(0.0, min(100.0, 100.0 - (float(value) / cap) * 100.0))
+
+
 def calculate_us_aqi_from_pm(pm2_5: Optional[float], pm10: Optional[float]) -> Optional[int]:
     """Fallback US EPA AQI calculation using PM2.5 / PM10 if Open-Meteo us_aqi is missing."""
-    candidates = []
+    candidates: List[int] = []
     if pm2_5 is not None:
         val = _linear_aqi(round(float(pm2_5), 1), PM25_BREAKPOINTS)
         if val is not None:
@@ -38,7 +59,7 @@ def calculate_us_aqi_from_pm(pm2_5: Optional[float], pm10: Optional[float]) -> O
     return max(candidates) if candidates else None
 
 
-def classify_us_aqi(us_aqi: Optional[int]) -> Dict:
+def classify_us_aqi(us_aqi: Optional[int]) -> Dict[str, Any]:
     """Return US EPA AQI category, color, risk level, and interpretation."""
     if us_aqi is None:
         return {
@@ -52,34 +73,23 @@ def classify_us_aqi(us_aqi: Optional[int]) -> Dict:
             "interpretation": "US AQI reading is currently unavailable from the data source.",
         }
 
-    for band in US_EPA_CATEGORIES:
-        if band["min"] <= us_aqi <= band["max"]:
-            return {
-                "us_aqi": int(us_aqi),
-                "aqi_standard": AQI_STANDARD,
-                "aqi_label": AQI_STANDARD_LABEL,
-                "aqi_standard_note": AQI_STANDARD_NOTE,
-                "category": band["category"],
-                "color": band["color"],
-                "risk_level": band["risk_level"],
-                "interpretation": band["interpretation"],
-            }
-
-    # Above 500 -> Hazardous
-    top = US_EPA_CATEGORIES[-1]
+    band = next(
+        (b for b in US_EPA_CATEGORIES if b["min"] <= us_aqi <= b["max"]),
+        US_EPA_CATEGORIES[-1],
+    )
     return {
         "us_aqi": int(us_aqi),
         "aqi_standard": AQI_STANDARD,
         "aqi_label": AQI_STANDARD_LABEL,
         "aqi_standard_note": AQI_STANDARD_NOTE,
-        "category": top["category"],
-        "color": top["color"],
-        "risk_level": top["risk_level"],
-        "interpretation": top["interpretation"],
+        "category": band["category"],
+        "color": band["color"],
+        "risk_level": band["risk_level"],
+        "interpretation": band["interpretation"],
     }
 
 
-def identify_dominant_pollutant(pollutants: Dict[str, Optional[float]]) -> Dict:
+def identify_dominant_pollutant(pollutants: Dict[str, Optional[float]]) -> Dict[str, Any]:
     """
     Identify the most concerning available pollutant by comparing normalized ratio
     against US reference levels. Never invents values for missing pollutants.
@@ -120,9 +130,9 @@ def identify_dominant_pollutant(pollutants: Dict[str, Optional[float]]) -> Dict:
     }
 
 
-def format_pollutant_cards(pollutants: Dict[str, Optional[float]]) -> List[Dict]:
+def format_pollutant_cards(pollutants: Dict[str, Optional[float]]) -> List[Dict[str, Any]]:
     """Format pollutant concentrations with metadata and explicit missing-data handling."""
-    cards = []
+    cards: List[Dict[str, Any]] = []
     for key, meta in POLLUTANT_METADATA.items():
         val = pollutants.get(key)
         cards.append(
@@ -143,34 +153,38 @@ def format_pollutant_cards(pollutants: Dict[str, Optional[float]]) -> List[Dict]
     return cards
 
 
-def compute_city_environmental_score(us_aqi: Optional[int], pollutants: Dict[str, Optional[float]]) -> Dict:
+def compute_city_environmental_score(
+    us_aqi: Optional[int], pollutants: Dict[str, Optional[float]]
+) -> Dict[str, Any]:
     """
-    Transparent composite City Environmental Score (0-100, higher = cleaner).
-    Weights: US AQI (50%), PM2.5 (25%), PM10 (15%), NO2+O3 average (10%).
+    Compute a transparent composite City Environmental Score (0-100, higher = cleaner).
     Missing indicators are omitted and remaining weights are re-normalized.
     Explicitly NOT an official government rating.
     """
-    components = []
+    components: List[Tuple[str, float, float]] = []
 
-    if us_aqi is not None:
-        aqi_sub = max(0.0, min(100.0, 100.0 - (us_aqi / 3.0)))
-        components.append(("US AQI", 0.50, round(aqi_sub, 1)))
+    aqi_sub = _normalize_sub_score(us_aqi, SCORE_CAPS["us_aqi"])
+    if aqi_sub is not None:
+        components.append(("US AQI", SCORE_WEIGHTS["us_aqi"], round(aqi_sub, 1)))
 
-    if pollutants.get("pm2_5") is not None:
-        pm25_sub = max(0.0, min(100.0, 100.0 - (pollutants["pm2_5"] / 150.0) * 100.0))
-        components.append(("PM2.5", 0.25, round(pm25_sub, 1)))
+    pm25_sub = _normalize_sub_score(pollutants.get("pm2_5"), SCORE_CAPS["pm2_5"])
+    if pm25_sub is not None:
+        components.append(("PM2.5", SCORE_WEIGHTS["pm2_5"], round(pm25_sub, 1)))
 
-    if pollutants.get("pm10") is not None:
-        pm10_sub = max(0.0, min(100.0, 100.0 - (pollutants["pm10"] / 250.0) * 100.0))
-        components.append(("PM10", 0.15, round(pm10_sub, 1)))
+    pm10_sub = _normalize_sub_score(pollutants.get("pm10"), SCORE_CAPS["pm10"])
+    if pm10_sub is not None:
+        components.append(("PM10", SCORE_WEIGHTS["pm10"], round(pm10_sub, 1)))
 
-    gas_scores = []
-    if pollutants.get("nitrogen_dioxide") is not None:
-        gas_scores.append(max(0.0, min(100.0, 100.0 - (pollutants["nitrogen_dioxide"] / 200.0) * 100.0)))
-    if pollutants.get("ozone") is not None:
-        gas_scores.append(max(0.0, min(100.0, 100.0 - (pollutants["ozone"] / 240.0) * 100.0)))
+    gas_scores = [
+        score
+        for score in (
+            _normalize_sub_score(pollutants.get("nitrogen_dioxide"), SCORE_CAPS["nitrogen_dioxide"]),
+            _normalize_sub_score(pollutants.get("ozone"), SCORE_CAPS["ozone"]),
+        )
+        if score is not None
+    ]
     if gas_scores:
-        components.append(("NO₂/O₃", 0.10, round(sum(gas_scores) / len(gas_scores), 1)))
+        components.append(("NO₂/O₃", SCORE_WEIGHTS["gases"], round(sum(gas_scores) / len(gas_scores), 1)))
 
     if not components:
         return {
@@ -182,8 +196,7 @@ def compute_city_environmental_score(us_aqi: Optional[int], pollutants: Dict[str
         }
 
     total_weight = sum(w for _, w, _ in components)
-    weighted_score = sum((w / total_weight) * sub for _, w, sub in components)
-    score = int(round(weighted_score))
+    score = int(round(sum((w / total_weight) * sub for _, w, sub in components)))
 
     if score >= 80:
         grade = "Clean"

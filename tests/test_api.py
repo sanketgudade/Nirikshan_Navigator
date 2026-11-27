@@ -161,10 +161,17 @@ def test_commute_indoor_sustainability_and_cities_routes(client, sample_open_met
     w_mock.json.return_value = sample_open_meteo_weather
     w_mock.raise_for_status.return_value = None
 
-    with patch("backend.services.geocoding_service.requests.get", side_effect=[geo_pune, geo_mum, geo_nashik, geo_nagpur]):
-        with patch("backend.services.open_meteo_service.requests.get", side_effect=[aq_mock, w_mock, aq_mock, w_mock, aq_mock, w_mock]):
-            c_resp = client.post("/api/commute/compare", json={"origin": "Pune", "destination": "Mumbai"})
-            cities_resp = client.post("/api/cities/compare", json={"cities": ["Nashik", "Nagpur"]})
+    geo_responses = iter([geo_pune, geo_mum, geo_nashik, geo_nagpur])
+    om_responses = iter([aq_mock, w_mock, aq_mock, w_mock, aq_mock, w_mock])
+
+    def _route_requests_get(url, **kwargs):
+        if "geocoding-api" in url:
+            return next(geo_responses)
+        return next(om_responses)
+
+    with patch("requests.get", side_effect=_route_requests_get):
+        c_resp = client.post("/api/commute/compare", json={"origin": "Pune", "destination": "Mumbai"})
+        cities_resp = client.post("/api/cities/compare", json={"cities": ["Nashik", "Nagpur"]})
 
     assert c_resp.status_code == 200
     assert c_resp.get_json()["data"]["recommended"]["mode"] in ("metro", "bus", "cycle", "walk", "carpool", "car")

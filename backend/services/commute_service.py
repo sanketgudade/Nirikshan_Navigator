@@ -1,7 +1,7 @@
 """CleanRoute AI — city-scale smart commute comparison using Haversine straight-line distance & Open-Meteo grid data."""
 
-from typing import Dict, List, Optional
-from backend.utils.constants import CO2_G_PER_KM, COMMUTE_SPEED_KMH
+from typing import Any, Dict, List, Optional, Tuple
+from backend.utils.constants import CO2_G_PER_KM, COMMUTE_SPEED_KMH, US_AQI_SENSITIVE_MAX
 from backend.utils.helpers import haversine_km
 
 CLEANROUTE_BANNER = (
@@ -9,7 +9,14 @@ CLEANROUTE_BANNER = (
     "This is a city-scale approximation, not street-level measurement."
 )
 
-MODE_LABELS = {
+EXPOSURE_WEIGHT = 0.45
+CO2_WEIGHT = 0.35
+TIME_WEIGHT = 0.20
+MAX_FEASIBLE_WALK_KM = 5.0
+MAX_FEASIBLE_CYCLE_KM = 18.0
+MIN_EFFECTIVE_TRIP_KM = 0.2
+
+MODE_LABELS: Dict[str, str] = {
     "walk": "Walking",
     "cycle": "Cycling",
     "metro": "Metro / Rail",
@@ -18,15 +25,78 @@ MODE_LABELS = {
     "car": "Solo Petrol Car",
 }
 
-# Enclosure factor (approximate protection from ambient particle intrusion vs open air)
-MODE_ENCLOSURE = {
+MODE_ENCLOSURE: Dict[str, float] = {
     "walk": 1.0,
-    "cycle": 1.15,   # higher breathing rate outdoors
+    "cycle": 1.15,
     "bus": 0.75,
     "metro": 0.65,
     "carpool": 0.70,
     "car": 0.70,
 }
+
+STATIC_MODE_TRADEOFFS: Dict[str, str] = {
+    "car": "Highest estimated tailpipe CO₂ emissions per km (192 g/km, UK DEFRA 2023).",
+    "metro": "Lowest motorized CO₂ per km (41 g/km) and faster average travel speed where rail exists.",
+    "bus": "Lower per-passenger emissions (82 g/km) than solo driving; subject to road traffic.",
+    "carpool": "Shares emissions across occupants compared with solo car travel.",
+    "walk": "Zero tailpipe emissions; open-air exposure depends on roadside conditions.",
+    "cycle": "Zero tailpipe emissions; faster active mode for short-to-medium urban trips.",
+}
+
+
+def _evaluate_feasibility_and_tradeoff(
+    mode: str, straight_km: float, base_score: float, us_aqi: Optional[int]
+) -> Tuple[bool, float, str]:
+    """Adjust score for practical walk/cycle distances and select human-readable trade-off."""
+    if mode == "walk" and straight_km > MAX_FEASIBLE_WALK_KM:
+        return False, round(base_score * 0.5, 1), "Long straight-line distance for walking."
+    if mode == "cycle" and straight_km > MAX_FEASIBLE_CYCLE_KM:
+        return False, round(base_score * 0.65, 1), "Extended distance for routine urban cycling."
+    if mode in ("walk", "cycle") and us_aqi is not None and us_aqi > US_AQI_SENSITIVE_MAX:
+        return True, base_score, "Elevated US AQI increases outdoor inhalation compared with enclosed transit."
+    return True, base_score, STATIC_MODE_TRADEOFFS.get(mode, "")
+
+
+def _score_commute_mode(
+    mode: str,
+    speed_kmh: float,
+    effective_km: float,
+    straight_km: float,
+    pm2_5: Optional[float],
+    us_aqi: Optional[int],
+) -> Dict[str, Any]:
+    """Compute time, CO2, relative exposure, and composite score for one commute mode."""
+    duration_hr = effective_km / speed_kmh
+    duration_min = round(duration_hr * 60)
+
+    co2_g = round(CO2_G_PER_KM[mode] * effective_km, 1)
+    car_co2_g = round(CO2_G_PER_KM["car"] * effective_km, 1)
+    co2_saved_vs_car_g = round(max(0.0, car_co2_g - co2_g), 1)
+    rel_exposure = round(pm2_5 * duration_hr * MODE_ENCLOSURE[mode], 2) if pm2_5 is not None else None
+
+    co2_norm = max(0.0, 100.0 - (CO2_G_PER_KM[mode] / CO2_G_PER_KM["car"]) * 100.0)
+    time_norm = max(0.0, min(100.0, 100.0 - (duration_min / 90.0) * 100.0))
+
+    if rel_exposure is not None:
+        exp_norm = max(0.0, 100.0 - min(100.0, rel_exposure * 1.5))
+        raw_score = round(EXPOSURE_WEIGHT * exp_norm + CO2_WEIGHT * co2_norm + TIME_WEIGHT * time_norm, 1)
+    else:
+        raw_score = round(0.65 * co2_norm + 0.35 * time_norm, 1)
+
+    feasible, final_score, tradeoff = _evaluate_feasibility_and_tradeoff(
+        mode, straight_km, raw_score, us_aqi
+    )
+    return {
+        "mode": mode,
+        "label": MODE_LABELS[mode],
+        "feasible": feasible,
+        "estimated_time_min": duration_min,
+        "co2_emissions_g": co2_g,
+        "co2_saved_vs_car_g": co2_saved_vs_car_g,
+        "relative_exposure_index": rel_exposure,
+        "score": final_score,
+        "tradeoff": tradeoff,
+    }
 
 
 def compare_commute_modes(
@@ -39,77 +109,21 @@ def compare_commute_modes(
     pm2_5: Optional[float],
     us_aqi: Optional[int],
     preferred_mode: str = "public_transport",
-) -> Dict:
+) -> Dict[str, Any]:
     """
     Compare commute alternatives using Haversine straight-line distance,
     approximate travel time, relative city-scale exposure indicator, and UK DEFRA 2023 CO2 impact.
     """
     straight_km = haversine_km(origin_lat, origin_lon, dest_lat, dest_lon)
-    effective_km = max(straight_km, 0.2)  # minimum 0.2 km for same-district trips
+    effective_km = max(straight_km, MIN_EFFECTIVE_TRIP_KM)
 
-    options: List[Dict] = []
-    for mode, speed in COMMUTE_SPEED_KMH.items():
-        duration_hr = effective_km / speed
-        duration_min = round(duration_hr * 60)
-
-        co2_g = round(CO2_G_PER_KM[mode] * effective_km, 1)
-        car_co2_g = round(CO2_G_PER_KM["car"] * effective_km, 1)
-        co2_saved_vs_car_g = round(max(0.0, car_co2_g - co2_g), 1)
-
-        if pm2_5 is not None:
-            rel_exposure = round(pm2_5 * duration_hr * MODE_ENCLOSURE[mode], 2)
-        else:
-            rel_exposure = None
-
-        # Transparent composite score (0-100): balances lower exposure (45%), lower CO2 (35%), practicality/time (20%)
-        co2_norm = max(0.0, 100.0 - (CO2_G_PER_KM[mode] / 192.0) * 100.0)
-        time_norm = max(0.0, min(100.0, 100.0 - (duration_min / 90.0) * 100.0))
-
-        if rel_exposure is not None:
-            # Penalize long open-air active modes when PM2.5 is high
-            exp_norm = max(0.0, 100.0 - min(100.0, rel_exposure * 1.5))
-            score = round(0.45 * exp_norm + 0.35 * co2_norm + 0.20 * time_norm, 1)
-        else:
-            score = round(0.65 * co2_norm + 0.35 * time_norm, 1)
-
-        # Practical distance cap penalty for walking (>5 km) or cycling (>18 km)
-        feasible = True
-        tradeoff = ""
-        if mode == "walk" and straight_km > 5.0:
-            feasible = False
-            score = round(score * 0.5, 1)
-            tradeoff = "Long straight-line distance for walking."
-        elif mode == "cycle" and straight_km > 18.0:
-            feasible = False
-            score = round(score * 0.65, 1)
-            tradeoff = "Extended distance for routine urban cycling."
-        elif mode in ("walk", "cycle") and us_aqi is not None and us_aqi > 150:
-            tradeoff = "Elevated US AQI increases outdoor inhalation compared with enclosed transit."
-        elif mode == "car":
-            tradeoff = "Highest estimated tailpipe CO₂ emissions per km (192 g/km, UK DEFRA 2023)."
-        elif mode == "metro":
-            tradeoff = "Lowest motorized CO₂ per km (41 g/km) and faster average travel speed where rail exists."
-        elif mode == "bus":
-            tradeoff = "Lower per-passenger emissions (82 g/km) than solo driving; subject to road traffic."
-        else:
-            tradeoff = "Shares emissions across occupants compared with solo car travel."
-
-        options.append(
-            {
-                "mode": mode,
-                "label": MODE_LABELS[mode],
-                "feasible": feasible,
-                "estimated_time_min": duration_min,
-                "co2_emissions_g": co2_g,
-                "co2_saved_vs_car_g": co2_saved_vs_car_g,
-                "relative_exposure_index": rel_exposure,
-                "score": score,
-                "tradeoff": tradeoff,
-            }
-        )
-
+    options: List[Dict[str, Any]] = [
+        _score_commute_mode(mode, speed, effective_km, straight_km, pm2_5, us_aqi)
+        for mode, speed in COMMUTE_SPEED_KMH.items()
+    ]
     options.sort(key=lambda x: x["score"], reverse=True)
     recommended = options[0]
+
     limitations = [
         CLEANROUTE_BANNER,
         "Straight-line distance is computed with the Haversine formula; no external street routing engine is used.",

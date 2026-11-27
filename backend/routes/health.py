@@ -30,12 +30,14 @@ def api_health():
 
 @health_bp.get("/api/preferences")
 def api_get_preferences():
+    """Return persisted guest theme, health profile, and default location preferences."""
     prefs = get_preferences(current_app.config["DATABASE_PATH"])
     return api_success(prefs, provenance="SQLite guest preferences")
 
 
 @health_bp.post("/api/preferences")
 def api_update_preferences():
+    """Validate and update guest theme, health profile, or default location preferences."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return api_error("INVALID_INPUT", "JSON request body is required.", 400)

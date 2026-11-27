@@ -1,32 +1,39 @@
 """Indoor Air Guardian — rule-based indoor air quality advisory system."""
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+
+from backend.utils.constants import US_AQI_GOOD_MAX, US_AQI_MODERATE_MAX, US_AQI_SENSITIVE_MAX
+
+HIGH_ATTENTION_RISK_POINTS = 6
+MODERATE_ATTENTION_RISK_POINTS = 3
+
+FILTRATION_ADVICE_MAP: Dict[str, str] = {
+    "hepa": "Run your HEPA purifier continuously on medium/auto during high outdoor AQI and inspect pre-filters monthly.",
+    "ac_basic": "Clean AC/mesh filters every 2–4 weeks; note basic AC mesh does not capture fine PM2.5 like HEPA.",
+}
+DEFAULT_FILTRATION_ADVICE = (
+    "If feasible in high-pollution seasons, a portable true-HEPA purifier sized to the room helps reduce fine indoor particles."
+)
 
 
-def analyze_indoor_environment(
+def _compute_indoor_risk_level(
     outdoor_us_aqi: Optional[int],
-    outdoor_pm2_5: Optional[float],
-    ventilation: str = "moderate",
-    cooking_frequency: str = "moderate",
-    window_status: str = "partially_open",
-    smoking_exposure: str = "none",
-    dust_conditions: str = "moderate",
-    cleaning_frequency: str = "weekly",
-    filtration_available: str = "none",
-) -> Dict:
-    """
-    Generate structured indoor air-quality recommendations.
-    Explicitly an advisory system — never claims to measure actual indoor AQI.
-    """
+    ventilation: str,
+    cooking_frequency: str,
+    smoking_exposure: str,
+    dust_conditions: str,
+    filtration_available: str,
+) -> Tuple[str, List[str]]:
+    """Compute rule-based indoor advisory risk tier and top priority actions."""
     risk_points = 0
     priorities: List[str] = []
 
     if outdoor_us_aqi is not None:
-        if outdoor_us_aqi > 150:
+        if outdoor_us_aqi > US_AQI_SENSITIVE_MAX:
             risk_points += 3
-        elif outdoor_us_aqi > 100:
+        elif outdoor_us_aqi > US_AQI_MODERATE_MAX:
             risk_points += 2
-        elif outdoor_us_aqi > 50:
+        elif outdoor_us_aqi > US_AQI_GOOD_MAX:
             risk_points += 1
 
     if smoking_exposure in ("occasional", "frequent"):
@@ -51,30 +58,59 @@ def analyze_indoor_environment(
     if filtration_available == "hepa":
         risk_points = max(0, risk_points - 1)
 
-    if risk_points >= 6:
+    if risk_points >= HIGH_ATTENTION_RISK_POINTS:
         advisory_level = "HIGH ATTENTION"
-    elif risk_points >= 3:
+    elif risk_points >= MODERATE_ATTENTION_RISK_POINTS:
         advisory_level = "MODERATE ATTENTION"
     else:
         advisory_level = "GOOD PRACTICES"
 
-    # Window & ventilation timing based on outdoor US AQI
+    return advisory_level, priorities
+
+
+def _build_window_guidance(outdoor_us_aqi: Optional[int]) -> str:
+    """Determine recommended window ventilation guidance from outdoor US AQI."""
     if outdoor_us_aqi is None:
-        window_guidance = (
+        return (
             "Outdoor US AQI is currently unavailable; refresh outdoor readings before scheduling extended window ventilation."
         )
-    elif outdoor_us_aqi <= 50:
-        window_guidance = (
+    if outdoor_us_aqi <= US_AQI_GOOD_MAX:
+        return (
             f"Outdoor US AQI is Good ({outdoor_us_aqi}). Cross-ventilate rooms for 15–30 minutes when traffic is light."
         )
-    elif outdoor_us_aqi <= 100:
-        window_guidance = (
+    if outdoor_us_aqi <= US_AQI_MODERATE_MAX:
+        return (
             f"Outdoor US AQI is Moderate ({outdoor_us_aqi}). Prefer brief ventilation during cleaner morning/off-peak hours."
         )
-    else:
-        window_guidance = (
-            f"Outdoor US AQI is elevated ({outdoor_us_aqi}). Keep street-facing windows mostly closed and ventilate briefly only when forecast US AQI dips."
-        )
+    return (
+        f"Outdoor US AQI is elevated ({outdoor_us_aqi}). Keep street-facing windows mostly closed and ventilate briefly only when forecast US AQI dips."
+    )
+
+
+def analyze_indoor_environment(
+    outdoor_us_aqi: Optional[int],
+    outdoor_pm2_5: Optional[float],
+    ventilation: str = "moderate",
+    cooking_frequency: str = "moderate",
+    window_status: str = "partially_open",
+    smoking_exposure: str = "none",
+    dust_conditions: str = "moderate",
+    cleaning_frequency: str = "weekly",
+    filtration_available: str = "none",
+) -> Dict:
+    """
+    Generate structured indoor air-quality recommendations.
+    Explicitly an advisory system — never claims to measure actual indoor AQI.
+    """
+    advisory_level, priorities = _compute_indoor_risk_level(
+        outdoor_us_aqi=outdoor_us_aqi,
+        ventilation=ventilation,
+        cooking_frequency=cooking_frequency,
+        smoking_exposure=smoking_exposure,
+        dust_conditions=dust_conditions,
+        filtration_available=filtration_available,
+    )
+    window_guidance = _build_window_guidance(outdoor_us_aqi)
 
     recommendations = {
         "ventilation_timing": window_guidance,
@@ -91,18 +127,10 @@ def analyze_indoor_environment(
             if cleaning_frequency != "daily" or dust_conditions != "low"
             else "Continue regular damp cleaning and decluttering dust-collecting surfaces."
         ),
-        "air_filter_maintenance": (
-            "Run your HEPA purifier continuously on medium/auto during high outdoor AQI and inspect pre-filters monthly."
-            if filtration_available == "hepa"
-            else (
-                "Clean AC/mesh filters every 2–4 weeks; note basic AC mesh does not capture fine PM2.5 like HEPA."
-                if filtration_available == "ac_basic"
-                else "If feasible in high-pollution seasons, a portable true-HEPA purifier sized to the room helps reduce fine indoor particles."
-            )
-        ),
+        "air_filter_maintenance": FILTRATION_ADVICE_MAP.get(filtration_available, DEFAULT_FILTRATION_ADVICE),
         "window_management": (
             "Close gaps around windows facing busy roads during rush hours."
-            if window_status == "open" and outdoor_us_aqi is not None and outdoor_us_aqi > 100
+            if window_status == "open" and outdoor_us_aqi is not None and outdoor_us_aqi > US_AQI_MODERATE_MAX
             else "Coordinate window opening with lower outdoor US AQI forecast windows."
         ),
         "household_habits_and_plants": (
@@ -120,7 +148,7 @@ def analyze_indoor_environment(
             "pm2_5": outdoor_pm2_5,
         },
         "disclaimer": (
-            "Advisory System Only: Nirikshan Navigator does NOT measure indoor air quality. "
+            "Advisory System Only: Nirikshan Navigator does NOT measure actual indoor air quality. "
             "Recommendations combine your self-reported indoor conditions with outdoor Open-Meteo estimates."
         ),
         "provenance": "Computed by Nirikshan (rule-based) + User-provided input",

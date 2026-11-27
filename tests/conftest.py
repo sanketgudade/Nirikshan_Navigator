@@ -1,5 +1,12 @@
 """Shared pytest fixtures for offline testing of Nirikshan Navigator."""
 
+from pathlib import Path
+import sys
+
+PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 import pytest
 from app import create_app
 from backend.routes.assistant import _ai_rate_limiter

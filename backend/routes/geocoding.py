@@ -9,6 +9,7 @@ geocoding_bp = Blueprint("geocoding_api", __name__)
 
 @geocoding_bp.get("/api/geocode")
 def api_geocode():
+    """Search matching cities via Open-Meteo geocoding for the user's query string."""
     city = request.args.get("city", "")
     try:
         results = search_city(

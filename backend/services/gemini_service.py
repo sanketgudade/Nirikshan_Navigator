@@ -134,6 +134,24 @@ def _validate_ai_json(raw_text: str, context: Dict) -> Dict:
     }
 
 
+def _invoke_gemini_model(prompt: str, api_key: str, model_name: str, timeout_seconds: int) -> str:
+    """Execute the Google Gen AI request under a hard thread-pool timeout."""
+    from google import genai  # Currently supported Google Gen AI Python SDK
+
+    def _invoke() -> str:
+        client = genai.Client(api_key=api_key)
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+        return getattr(resp, "text", "") or ""
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_invoke)
+        return future.result(timeout=timeout_seconds)
+
+
 def ask_nirikshan_ai(
     question: str,
     context: Dict,
@@ -163,20 +181,7 @@ def ask_nirikshan_ai(
         return result
 
     try:
-        from google import genai  # Currently supported Google Gen AI Python SDK
-
-        def _invoke():
-            client = genai.Client(api_key=api_key)
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config={"response_mime_type": "application/json"},
-            )
-            return getattr(resp, "text", "") or ""
-
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(_invoke)
-            raw_text = future.result(timeout=timeout_seconds)
+        raw_text = _invoke_gemini_model(prompt, api_key, model_name, timeout_seconds)
 
         if db_path:
             increment_daily_usage(db_path, "gemini")

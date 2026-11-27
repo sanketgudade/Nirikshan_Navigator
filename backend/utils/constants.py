@@ -7,6 +7,11 @@ AQI_STANDARD_NOTE = (
     "CPCB (India) AQI is not provided by the current data source."
 )
 
+# Shared US EPA AQI band upper bounds (single source of truth)
+US_AQI_GOOD_MAX = 50
+US_AQI_MODERATE_MAX = 100
+US_AQI_SENSITIVE_MAX = 150
+
 # US EPA AQI Categories (Addendum C — strictly US EPA, never mixed with CPCB)
 US_EPA_CATEGORIES = [
     {

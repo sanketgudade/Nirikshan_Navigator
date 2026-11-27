@@ -319,10 +319,25 @@ def toggle_eco_challenge(db_path: str, code: str) -> Optional[Dict]:
         return dict(updated)
 
 
+def _ensure_usage_table(conn: sqlite3.Connection) -> None:
+    """Ensure api_usage_counters exists even when a fresh database path is passed directly."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS api_usage_counters (
+            usage_date TEXT NOT NULL,
+            service_name TEXT NOT NULL,
+            call_count INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (usage_date, service_name)
+        )
+        """
+    )
+
+
 def get_daily_usage(db_path: str, service_name: str = "gemini") -> int:
     """Return today's UTC API call count for quota enforcement."""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     with _db_session(db_path) as conn:
+        _ensure_usage_table(conn)
         row = conn.execute(
             "SELECT call_count FROM api_usage_counters WHERE usage_date = ? AND service_name = ?",
             (today, service_name),
@@ -334,6 +349,7 @@ def increment_daily_usage(db_path: str, service_name: str = "gemini") -> int:
     """Atomically increment today's UTC API call counter."""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     with _db_session(db_path) as conn:
+        _ensure_usage_table(conn)
         conn.execute(
             """
             INSERT INTO api_usage_counters (usage_date, service_name, call_count)
